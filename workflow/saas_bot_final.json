@@ -1,0 +1,996 @@
+{
+  "name": "SaaS Analytics Telegram Bot (Multi-User v2)",
+  "nodes": [
+    {
+      "parameters": {
+        "content": "## SETUP — Do This Before Activating\n\n**1.** Open `Set Bot Config` node → replace:\n   - `YOUR_TELEGRAM_BOT_TOKEN_HERE`\n   - `gsk_YOUR_GROQ_KEY_HERE`\n\n**2.** Every Telegram node → select your saved credential\n\n**3.** Windows host:\n   - Python 3.8+ → `pip install matplotlib`\n   - wkhtmltopdf in PATH → [wkhtmltopdf.org](https://wkhtmltopdf.org)\n\n**4.** Create folder: `C:\\n8n-workspace`\n\n**5.** Free Groq key → [console.groq.com](https://console.groq.com)\n\n**Multi-user:** all temp files prefixed with `chat_id` — concurrent users are fully isolated\n\n**ZIP format:** month1.csv, month2.csv, month3.csv at root\n**CSV columns:** date, customer_id, mrr, plan, status\n\n**PDF Report sections:**\n1. Dataset Intelligence Summary\n2. Health Score (programmatic 1-100 + AI narrative)\n3. Executive KPIs\n4. Monthly Breakdown\n5. Charts\n6. AI Executive Analysis\n7. Actionable Recommendations",
+        "width": 660,
+        "height": 440,
+        "color": 4
+      },
+      "id": "6ed377c0-c77b-40a8-83c8-cd2def4e4c02",
+      "name": "SETUP",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        200,
+        900
+      ]
+    },
+    {
+      "parameters": {
+        "updates": [
+          "message"
+        ],
+        "additionalFields": {}
+      },
+      "id": "96ba4655-08cc-4a05-8dce-f49e07e2b413",
+      "name": "Telegram Trigger",
+      "type": "n8n-nodes-base.telegramTrigger",
+      "typeVersion": 1,
+      "position": [
+        200,
+        400
+      ],
+      "credentials": {
+        "telegramApi": {
+          "id": "1",
+          "name": "Telegram Bot Account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "mode": "runOnceForAllItems",
+        "jsCode": "// =============================================\n// EDIT THESE TWO VALUES THEN ACTIVATE THE BOT\n// =============================================\nconst BOT_TOKEN = 'YOUR_TELEGRAM_BOT_TOKEN_HERE';\nconst GROQ_KEY  = 'gsk_YOUR_GROQ_KEY_HERE';\n// =============================================\n\nconst msg  = $json.message || {};\nconst doc  = msg.document || null;\nconst mime = doc ? (doc.mime_type || '').toLowerCase() : '';\nconst fname= doc ? (doc.file_name || '').toLowerCase() : '';\n\nreturn [{\n  json: {\n    chat_id:   String((msg.chat || {}).id || ''),\n    has_doc:   !!(doc && doc.file_id),\n    is_zip:    !!(mime.includes('zip') || mime.includes('x-compressed') ||\n                  mime.includes('octet-stream') || fname.endsWith('.zip')),\n    file_id:   doc ? (doc.file_id || '') : '',\n    bot_token: BOT_TOKEN,\n    groq_key:  GROQ_KEY\n  }\n}];"
+      },
+      "id": "c422ff7b-a3e7-4f0d-917b-a77968b1148c",
+      "name": "Set Bot Config",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        440,
+        400
+      ]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict"
+          },
+          "conditions": [
+            {
+              "id": "9e5e9562-fabf-4f7f-b7d6-f0af1d5de20e",
+              "leftValue": "={{ $json.has_doc }}",
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "id": "70bafe9c-72ab-4479-9f68-253e923cd62d",
+      "name": "Has Document",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2,
+      "position": [
+        680,
+        400
+      ]
+    },
+    {
+      "parameters": {
+        "resource": "message",
+        "operation": "sendMessage",
+        "chatId": "={{ $('Set Bot Config').first().json.chat_id }}",
+        "text": "Welcome to the *SaaS Intelligence Bot*\n\nSend a *ZIP file* containing exactly:\n  `month1.csv`\n  `month2.csv`\n  `month3.csv`\n\nEach CSV must include columns:\n`date, customer_id, mrr, plan, status`\n\nThe bot returns a full PDF report with:\n• Dataset Intelligence Summary\n• Business Health Score (1-100)\n• KPI Dashboard & Charts\n• AI Analysis & Recommendations",
+        "additionalFields": {
+          "parse_mode": "Markdown"
+        }
+      },
+      "id": "303ffcc0-4f6f-4b7f-9c14-24c1d6744663",
+      "name": "Send Onboarding",
+      "type": "n8n-nodes-base.telegram",
+      "typeVersion": 1.2,
+      "position": [
+        920,
+        640
+      ],
+      "credentials": {
+        "telegramApi": {
+          "id": "1",
+          "name": "Telegram Bot Account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict"
+          },
+          "conditions": [
+            {
+              "id": "f73eb16a-af07-40ed-ba9e-5c8c4bb86d17",
+              "leftValue": "={{ $json.is_zip }}",
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "id": "3f5b9500-8f92-47f2-a0c2-00f628690132",
+      "name": "Is Valid ZIP",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2,
+      "position": [
+        920,
+        400
+      ]
+    },
+    {
+      "parameters": {
+        "resource": "message",
+        "operation": "sendMessage",
+        "chatId": "={{ $('Set Bot Config').first().json.chat_id }}",
+        "text": "Invalid file type.\n\nPlease upload a *.zip* archive.\nOther file types are not accepted.",
+        "additionalFields": {
+          "parse_mode": "Markdown"
+        }
+      },
+      "id": "457831b7-37ea-4501-9389-149655d066a6",
+      "name": "Send Type Error",
+      "type": "n8n-nodes-base.telegram",
+      "typeVersion": 1.2,
+      "position": [
+        1160,
+        640
+      ],
+      "credentials": {
+        "telegramApi": {
+          "id": "1",
+          "name": "Telegram Bot Account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "method": "GET",
+        "url": "={{ 'https://api.telegram.org/bot' + $('Set Bot Config').first().json.bot_token + '/getFile' }}",
+        "sendQuery": true,
+        "queryParameters": {
+          "parameters": [
+            {
+              "name": "file_id",
+              "value": "={{ $('Set Bot Config').first().json.file_id }}"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "55c10050-e277-41ec-929e-50c580fedd59",
+      "name": "Get File Path",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        1160,
+        400
+      ]
+    },
+    {
+      "parameters": {
+        "method": "GET",
+        "url": "={{ 'https://api.telegram.org/file/bot' + $('Set Bot Config').first().json.bot_token + '/' + $json.result.file_path }}",
+        "options": {
+          "response": {
+            "response": {
+              "responseFormat": "file",
+              "outputPropertyName": "data"
+            }
+          }
+        }
+      },
+      "id": "477d9d92-68f3-41e3-b587-6ca03670b587",
+      "name": "Download ZIP",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        1400,
+        400
+      ]
+    },
+    {
+      "parameters": {
+        "fileName": "={{ 'C:\\\\n8n-workspace\\\\' + $('Set Bot Config').first().json.chat_id + '_dataset.zip' }}",
+        "options": {}
+      },
+      "id": "4947a17c-85b9-4633-b6c4-c1b598ec8439",
+      "name": "Save ZIP to Disk",
+      "type": "n8n-nodes-base.writeBinaryFile",
+      "typeVersion": 1,
+      "position": [
+        1640,
+        400
+      ]
+    },
+    {
+      "parameters": {
+        "resource": "message",
+        "operation": "sendMessage",
+        "chatId": "={{ $('Set Bot Config').first().json.chat_id }}",
+        "text": "Processing your dataset...\n\nRunning: CSV extraction → KPI engine → dataset analysis → health score → charts → AI analysis → PDF build.\n\n_Please wait 30-90 seconds._",
+        "additionalFields": {
+          "parse_mode": "Markdown"
+        }
+      },
+      "id": "a17611fc-a3c0-4fa9-b602-0fdff7f1289f",
+      "name": "Notify Processing",
+      "type": "n8n-nodes-base.telegram",
+      "typeVersion": 1.2,
+      "position": [
+        1880,
+        400
+      ],
+      "credentials": {
+        "telegramApi": {
+          "id": "1",
+          "name": "Telegram Bot Account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "command": "={{ \"python -c \\\"import base64,sys; exec(base64.b64decode('aW1wb3J0IHN5cywgemlwZmlsZSwganNvbgpjaSA9IHN5cy5hcmd2WzFdCnRyeToKICAgIHogID0gemlwZmlsZS5aaXBGaWxlKCdDOi9uOG4td29ya3NwYWNlLycgKyBjaSArICdfZGF0YXNldC56aXAnKQogICAgbmwgPSB6Lm5hbWVsaXN0KCkKICAgIHIgID0ge30KICAgIGZvciBtIGluIHJhbmdlKDEsIDQpOgogICAgICAgIGZuID0gJ21vbnRoJyArIHN0cihtKSArICcuY3N2JwogICAgICAgIHJbJ21vbnRoJyArIHN0cihtKV0gPSB6LnJlYWQoZm4pLmRlY29kZSgndXRmLTgnLCAncmVwbGFjZScpIGlmIGZuIGluIG5sIGVsc2UgJ19fTUlTU0lOR19fJwogICAgcHJpbnQoanNvbi5kdW1wcyhyKSkKZXhjZXB0IEV4Y2VwdGlvbiBhcyBlOgogICAgcHJpbnQoanNvbi5kdW1wcyh7J2Vycm9yJzogc3RyKGUpfSkpCg==').decode('utf-8'))\\\" \" + $('Set Bot Config').first().json.chat_id }}"
+      },
+      "id": "37737392-81c0-4c22-8b97-f34a2e2e6d5f",
+      "name": "Read CSVs from ZIP",
+      "type": "n8n-nodes-base.executeCommand",
+      "typeVersion": 1,
+      "position": [
+        2120,
+        400
+      ]
+    },
+    {
+      "parameters": {
+        "mode": "runOnceForAllItems",
+        "jsCode": "\nconst raw    = $input.first().json;\nconst stdout = (raw.stdout || '').trim();\nconst ci     = $('Set Bot Config').first().json.chat_id;\n\nfunction fail(msg) { return [{ json: { success: false, error: msg, chat_id: ci } }]; }\n\nlet files;\ntry { files = JSON.parse(stdout); }\ncatch(e) { return fail('CSV parse failed. Output: ' + stdout.slice(0, 200)); }\n\nif (files.error) return fail('ZIP read error: ' + files.error);\n\nconst missing = ['month1','month2','month3'].filter(m => files[m] === '__MISSING__');\nif (missing.length)\n  return fail('Missing files in ZIP: ' + missing.join(', ') +\n              '. ZIP must contain month1.csv, month2.csv, month3.csv at root level.');\n\nfunction parseCSV(content, name) {\n  const lines = content.replace(/\\r\\n/g,'\\n').replace(/\\r/g,'\\n')\n                       .trim().split('\\n').filter(l => l.trim());\n  if (lines.length < 2) throw new Error(name + ': no data rows');\n  const hdrs = lines[0].split(',').map(h => h.trim().toLowerCase().replace(/\"/g,''));\n  const req  = ['date','customer_id','mrr','plan','status'];\n  const miss = req.filter(r => !hdrs.includes(r));\n  if (miss.length) throw new Error(name + ' missing columns: ' + miss.join(', '));\n  return lines.slice(1).map(line => {\n    const vals = line.split(',').map(v => v.trim().replace(/\"/g,''));\n    const row  = {};\n    hdrs.forEach((h, i) => { row[h] = vals[i] !== undefined ? vals[i] : ''; });\n    return row;\n  });\n}\n\nconst STATUS = {\n  active:'active', new:'active', trial:'active',\n  churned:'churned', churn:'churned', inactive:'churned',\n  cancelled:'churned', cancel:'churned', expired:'churned'\n};\n\nfunction cleanRow(row, m) {\n  const mrr  = parseFloat((row.mrr || '0').replace(/[$, ]/g,'')) || 0;\n  let date   = (row.date || '').trim();\n  if (/^\\d{1,2}\\/\\d{1,2}\\/\\d{4}$/.test(date)) {\n    const [mo,d,y] = date.split('/');\n    date = y + '-' + mo.padStart(2,'0') + '-' + d.padStart(2,'0');\n  } else if (/^\\d{1,2}-\\d{1,2}-\\d{4}$/.test(date)) {\n    const [d,mo,y] = date.split('-');\n    date = y + '-' + mo.padStart(2,'0') + '-' + d.padStart(2,'0');\n  }\n  const st = (row.status || '').toLowerCase().replace(/[^a-z]/g,'');\n  return {\n    date, customer_id: (row.customer_id || '').trim(),\n    mrr, plan: (row.plan || '').trim(),\n    status: STATUS[st] || st || 'unknown',\n    source_month: 'month' + m\n  };\n}\n\nconst all = [], seen = new Set();\nlet totalRawRows = 0;\nfor (let i = 1; i <= 3; i++) {\n  let rows;\n  try { rows = parseCSV(files['month' + i], 'month' + i); }\n  catch(e) { return fail(e.message); }\n  totalRawRows += rows.length;\n  for (const row of rows) {\n    const c   = cleanRow(row, i);\n    const key = c.source_month + '|' + c.date + '|' + c.customer_id;\n    if (!seen.has(key)) { seen.add(key); all.push(c); }\n  }\n}\nif (!all.length) return fail('No valid data rows found across all CSV files.');\n\nfunction kpi(rows) {\n  const active  = rows.filter(r => r.status === 'active');\n  const churned = rows.filter(r => r.status === 'churned');\n  const total   = active.length + churned.length;\n  const mrr     = active.reduce((s, r) => s + r.mrr, 0);\n  return {\n    mrr:               Math.round(mrr * 100) / 100,\n    active_customers:  active.length,\n    churned_customers: churned.length,\n    churn_rate:        total > 0 ? Math.round(churned.length / total * 10000) / 100 : 0,\n    arpu:              active.length > 0 ? Math.round(mrr / active.length * 100) / 100 : 0\n  };\n}\n\nconst monthly = {};\nfor (let i = 1; i <= 3; i++)\n  monthly['month' + i] = kpi(all.filter(r => r.source_month === 'month' + i));\n\nconst m1 = monthly.month1.active_customers;\nconst m3 = monthly.month3.active_customers;\nconst gr  = m1 > 0 ? Math.round((m3 - m1) / m1 * 10000) / 100 : 0;\nconst prevIds = new Set(all.filter(r => r.source_month !== 'month3').map(r => r.customer_id));\nconst newCust = all.filter(r => r.source_month === 'month3' && r.status === 'active')\n                   .filter(r => !prevIds.has(r.customer_id)).length;\n\nconst overall = {\n  MRR:              monthly.month3.mrr,\n  active_customers: monthly.month3.active_customers,\n  churn_rate:       monthly.month3.churn_rate,\n  growth_rate:      gr,\n  ARPU:             monthly.month3.arpu,\n  new_customers:    newCust\n};\n\nconst kpisJson = JSON.stringify({ monthly_kpis: monthly, overall });\n\n// Pass raw rows + total raw count for dataset intelligence node\nconst allRowsJson = JSON.stringify(all);\n\n\n// Build shell command: save chat_id-prefixed kpis.json + write chart_gen.py\nconst kpisB64      = Buffer.from(kpisJson, 'utf-8').toString('base64');\nconst saveKpisCmd  = \"python -c \\\"import base64,sys; open('C:/n8n-workspace/\" + ci + \"_kpis.json','w',encoding='utf-8').write(base64.b64decode(sys.argv[1]).decode())\\\" \" + kpisB64;\nconst writeChartCmd= \"python -c \\\"import base64; open('C:/n8n-workspace/\" + ci + \"_chart_gen.py','w',encoding='utf-8').write(base64.b64decode('aW1wb3J0IHN5cywganNvbgppbXBvcnQgbWF0cGxvdGxpYgptYXRwbG90bGliLnVzZSgnQWdnJykKaW1wb3J0IG1hdHBsb3RsaWIucHlwbG90IGFzIHBsdAoKY2kgPSBzeXMuYXJndlsxXQp3cCA9ICdDOi9uOG4td29ya3NwYWNlJwoKd2l0aCBvcGVuKHdwICsgJy8nICsgY2kgKyAnX2twaXMuanNvbicpIGFzIGY6CiAgICBkID0ganNvbi5sb2FkKGYpCgptayAgICA9IGRbJ21vbnRobHlfa3BpcyddCmtzICAgID0gWydtb250aDEnLCAnbW9udGgyJywgJ21vbnRoMyddCmxiICAgID0gWydNb250aCAxJywgJ01vbnRoIDInLCAnTW9udGggMyddCm1yciAgID0gW21rLmdldChrLCB7fSkuZ2V0KCdtcnInLCAwKSBmb3IgayBpbiBrc10KY3VzdCAgPSBbbWsuZ2V0KGssIHt9KS5nZXQoJ2FjdGl2ZV9jdXN0b21lcnMnLCAwKSBmb3IgayBpbiBrc10KY2h1cm4gPSBbbWsuZ2V0KGssIHt9KS5nZXQoJ2NodXJuX3JhdGUnLCAwKSBmb3IgayBpbiBrc10KCmRlZiBzdihuYW1lKToKICAgIHBsdC50aWdodF9sYXlvdXQoKQogICAgcGx0LnNhdmVmaWcod3AgKyAnLycgKyBjaSArICdfJyArIG5hbWUsIGRwaT0xNTAsIGJib3hfaW5jaGVzPSd0aWdodCcsIGZhY2Vjb2xvcj0nd2hpdGUnKQogICAgcGx0LmNsb3NlKCkKCmZpZywgYXggPSBwbHQuc3VicGxvdHMoZmlnc2l6ZT0oOCwgNCkpCmF4LnBsb3QocmFuZ2UoMyksIG1yciwgbWFya2VyPSdvJywgY29sb3I9JyMxNTY1QzAnLCBsdz0yLjUpCmF4LmZpbGxfYmV0d2VlbihyYW5nZSgzKSwgbXJyLCBhbHBoYT0wLjEsIGNvbG9yPScjMTU2NUMwJykKZm9yIHgsIHkgaW4gemlwKHJhbmdlKDMpLCBtcnIpOgogICAgYXguYW5ub3RhdGUoJyQnICsgJ3s6LC4wZn0nLmZvcm1hdCh5KSwgKHgsIHkpLCB4eXRleHQ9KDAsIDEwKSwKICAgICAgICAgICAgICAgIHRleHRjb29yZHM9J29mZnNldCBwb2ludHMnLCBoYT0nY2VudGVyJywgZm9udHNpemU9MTAsIGZvbnR3ZWlnaHQ9J2JvbGQnKQpheC5zZXRfdGl0bGUoJ01vbnRobHkgUmVjdXJyaW5nIFJldmVudWUnLCBmb250d2VpZ2h0PSdib2xkJykKYXguc2V0X3h0aWNrcyhyYW5nZSgzKSkKYXguc2V0X3h0aWNrbGFiZWxzKGxiKQpheC55YXhpcy5zZXRfbWFqb3JfZm9ybWF0dGVyKHBsdC5GdW5jRm9ybWF0dGVyKGxhbWJkYSB2LCBfOiAnJCcgKyAnezosLjBmfScuZm9ybWF0KHYpKSkKc3YoJ2NoYXJ0X21yci5wbmcnKQoKZmlnLCBheCA9IHBsdC5zdWJwbG90cyhmaWdzaXplPSg4LCA0KSkKYXguYmFyKHJhbmdlKDMpLCBjdXN0LCBjb2xvcj0nIzJFN0QzMicsIHdpZHRoPTAuNSwgZWRnZWNvbG9yPSd3aGl0ZScpCm1jID0gbWF4KGN1c3QpIGlmIG1heChjdXN0KSA+IDAgZWxzZSAxCmZvciB4LCB5IGluIHppcChyYW5nZSgzKSwgY3VzdCk6CiAgICBheC50ZXh0KHgsIHkgKyBtYyAqIDAuMDIsIHN0cihpbnQoeSkpLCBoYT0nY2VudGVyJywgZm9udHNpemU9MTAsIGZvbnR3ZWlnaHQ9J2JvbGQnKQpheC5zZXRfdGl0bGUoJ0FjdGl2ZSBDdXN0b21lciBHcm93dGgnLCBmb250d2VpZ2h0PSdib2xkJykKYXguc2V0X3h0aWNrcyhyYW5nZSgzKSkKYXguc2V0X3h0aWNrbGFiZWxzKGxiKQpzdignY2hhcnRfY3VzdG9tZXJzLnBuZycpCgpjb2xvcnMgPSBbJyNDNjI4MjgnIGlmIHYgPiA1IGVsc2UgJyNFNjUxMDAnIGlmIHYgPiAzIGVsc2UgJyMyRTdEMzInIGZvciB2IGluIGNodXJuXQpmaWcsIGF4ID0gcGx0LnN1YnBsb3RzKGZpZ3NpemU9KDgsIDQpKQpheC5iYXIocmFuZ2UoMyksIGNodXJuLCBjb2xvcj1jb2xvcnMsIHdpZHRoPTAuNSwgZWRnZWNvbG9yPSd3aGl0ZScpCmF4LmF4aGxpbmUoeT01LCBjb2xvcj0nI0M2MjgyOCcsIGxpbmVzdHlsZT0nLS0nLCBhbHBoYT0wLjcsIGxhYmVsPSdSaXNrID4gNSUnKQpmb3IgeCwgeSBpbiB6aXAocmFuZ2UoMyksIGNodXJuKToKICAgIGF4LnRleHQoeCwgeSArIDAuMSwgJ3s6LjFmfSUnLmZvcm1hdCh5KSwgaGE9J2NlbnRlcicsIGZvbnRzaXplPTEwLCBmb250d2VpZ2h0PSdib2xkJykKYXguc2V0X3RpdGxlKCdNb250aGx5IENodXJuIFJhdGUnLCBmb250d2VpZ2h0PSdib2xkJykKYXguc2V0X3h0aWNrcyhyYW5nZSgzKSkKYXguc2V0X3h0aWNrbGFiZWxzKGxiKQpheC5sZWdlbmQoKQpzdignY2hhcnRfY2h1cm4ucG5nJykKCnByaW50KCdDSEFSVFNfT0snKQo=').decode('utf-8'))\\\"\";\nconst cmdSaveKpis  = saveKpisCmd + ' && ' + writeChartCmd;\n\nreturn [{\n  json: {\n    success:       true,\n    chat_id:       ci,\n    overall,\n    monthly_kpis:  monthly,\n    kpis_json:     kpisJson,\n    all_rows_json: allRowsJson,\n    total_raw_rows: totalRawRows,\n    duplicates_removed: totalRawRows - all.length,\n    cmd_save_kpis: cmdSaveKpis\n  }\n}];"
+      },
+      "id": "9880dec1-f4bd-477d-a705-d78270bb3f3c",
+      "name": "Compute KPIs",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        2360,
+        400
+      ]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict"
+          },
+          "conditions": [
+            {
+              "id": "029f4ddc-b75d-4b68-be89-f11a7284c047",
+              "leftValue": "={{ $json.success }}",
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "id": "fdc44729-e8bd-4570-9458-363b577e657f",
+      "name": "KPI Valid",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2,
+      "position": [
+        2600,
+        400
+      ]
+    },
+    {
+      "parameters": {
+        "resource": "message",
+        "operation": "sendMessage",
+        "chatId": "={{ $('Set Bot Config').first().json.chat_id }}",
+        "text": "={{ 'Data error: ' + $json.error + '\\n\\nCheck your CSV files and try again.' }}",
+        "additionalFields": {
+          "parse_mode": "Markdown"
+        }
+      },
+      "id": "93f5b09b-38db-4579-a227-affbdccf4db7",
+      "name": "Send Data Error",
+      "type": "n8n-nodes-base.telegram",
+      "typeVersion": 1.2,
+      "position": [
+        2840,
+        640
+      ],
+      "credentials": {
+        "telegramApi": {
+          "id": "1",
+          "name": "Telegram Bot Account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "mode": "runOnceForAllItems",
+        "jsCode": "\nconst d   = $input.first().json;\nconst ci  = d.chat_id;\nconst all = JSON.parse(d.all_rows_json || '[]');\nconst ov  = d.overall;\nconst mk  = d.monthly_kpis;\n\n// ── Dataset statistics ──────────────────────────────────────────────────\nconst uniqueCustomers = new Set(all.map(r => r.customer_id)).size;\nconst dates           = all.map(r => r.date).filter(d => d).sort();\nconst dateRange       = dates.length > 0\n  ? dates[0] + ' to ' + dates[dates.length - 1]\n  : 'N/A';\n\nconst datasetSummary = {\n  files_processed:    3,\n  rows_analyzed:      all.length,\n  unique_customers:   uniqueCustomers,\n  date_range:         dateRange,\n  duplicates_removed: d.duplicates_removed || 0\n};\n\n// ── Health Score (programmatic) ─────────────────────────────────────────\n// Churn component  — 35 pts: 0% churn=35, 20%+ churn=0, linear\nconst churnRate  = ov.churn_rate  || 0;\nconst growthRate = ov.growth_rate || 0;\nconst m1Arpu     = mk.month1 ? mk.month1.arpu : 0;\nconst m3Arpu     = mk.month3 ? mk.month3.arpu : 0;\nconst totalCust  = ov.active_customers + (mk.month3 ? mk.month3.churned_customers : 0);\n\nconst churnPts   = Math.max(0, Math.round(35 * (1 - Math.min(churnRate, 20) / 20)));\n\n// Growth component — 35 pts: >20%=35, negative scales down, floor 0\nlet growthPts;\nif (growthRate >= 20)       growthPts = 35;\nelse if (growthRate >= 0)   growthPts = Math.round(15 + (growthRate / 20) * 20);\nelse                        growthPts = Math.max(0, Math.round(15 + (growthRate / 20) * 15));\n\n// ARPU stability — 15 pts: improving=15, stable=10, declining=scale\nlet arpuPts;\nif (m1Arpu <= 0)                arpuPts = 8;\nelse if (m3Arpu >= m1Arpu)      arpuPts = 15;\nelse {\n  const arpuDecline = (m1Arpu - m3Arpu) / m1Arpu;\n  arpuPts = Math.max(0, Math.round(15 * (1 - arpuDecline * 2)));\n}\n\n// New customer acquisition — 15 pts relative to active base\nconst newCustRate = totalCust > 0 ? ov.new_customers / totalCust : 0;\nconst newCustPts  = Math.min(15, Math.round(newCustRate * 100));\n\nconst totalScore  = churnPts + growthPts + arpuPts + newCustPts;\n\nconst healthScore = {\n  score:       totalScore,\n  churn_pts:   churnPts,\n  growth_pts:  growthPts,\n  arpu_pts:    arpuPts,\n  newcust_pts: newCustPts\n};\n\nreturn [{\n  json: {\n    chat_id:          ci,\n    overall:          ov,\n    monthly_kpis:     mk,\n    kpis_json:        d.kpis_json,\n    dataset_summary:  datasetSummary,\n    health_score:     healthScore,\n    cmd_save_kpis:    d.cmd_save_kpis\n  }\n}];"
+      },
+      "id": "1cbaa4c3-5fa0-4415-ad49-5fb65d633279",
+      "name": "Compute Dataset Intelligence",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        2840,
+        400
+      ]
+    },
+    {
+      "parameters": {
+        "command": "={{ $json.cmd_save_kpis }}"
+      },
+      "id": "472db260-f1ee-4b91-998b-4740f974ce13",
+      "name": "Save KPIs and Write Scripts",
+      "type": "n8n-nodes-base.executeCommand",
+      "typeVersion": 1,
+      "position": [
+        3080,
+        400
+      ]
+    },
+    {
+      "parameters": {
+        "command": "={{ 'python C:/n8n-workspace/' + $('Set Bot Config').first().json.chat_id + '_chart_gen.py ' + $('Set Bot Config').first().json.chat_id }}"
+      },
+      "id": "ab33fdcf-10ce-45c4-94f0-f3f31242ffbb",
+      "name": "Generate Charts",
+      "type": "n8n-nodes-base.executeCommand",
+      "typeVersion": 1,
+      "position": [
+        3320,
+        400
+      ]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict"
+          },
+          "conditions": [
+            {
+              "id": "255a324d-3873-4efe-81f3-6edeff96acaf",
+              "leftValue": "={{ ($json.stdout || '') }}",
+              "operator": {
+                "type": "string",
+                "operation": "contains"
+              },
+              "rightValue": "CHARTS_OK"
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "id": "7bceb24d-af13-4de9-82d0-7981d1ae76d5",
+      "name": "Charts Valid",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2,
+      "position": [
+        3560,
+        400
+      ]
+    },
+    {
+      "parameters": {
+        "resource": "message",
+        "operation": "sendMessage",
+        "chatId": "={{ $('Set Bot Config').first().json.chat_id }}",
+        "text": "Chart generation failed.\n\nEnsure Python 3 and matplotlib are installed:\n`pip install matplotlib`",
+        "additionalFields": {
+          "parse_mode": "Markdown"
+        }
+      },
+      "id": "44b7c496-a072-47fc-b3ad-b0b6e62af466",
+      "name": "Send Chart Error",
+      "type": "n8n-nodes-base.telegram",
+      "typeVersion": 1.2,
+      "position": [
+        3800,
+        640
+      ],
+      "credentials": {
+        "telegramApi": {
+          "id": "1",
+          "name": "Telegram Bot Account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "mode": "runOnceForAllItems",
+        "jsCode": "const groqResp2 = $input.first().json;\nconst rawText   = (groqResp2.choices && groqResp2.choices[0] && groqResp2.choices[0].message)\n                  ? groqResp2.choices[0].message.content.trim()\n                  : '';\n\nconst groq2Input = $('Build Groq Payload 2').first().json;\nconst ci         = groq2Input.chat_id;\n\n// Normalize any AI field (str / array / object) into a clean readable string\nfunction normalizeAI(val) {\n  if (typeof val === 'string') return val;\n  if (Array.isArray(val)) {\n    return val.map(item => {\n      if (typeof item === 'string') return item;\n      if (typeof item === 'object' && item !== null) {\n        if (item.lever && item.description) return '* ' + item.lever + ': ' + item.description;\n        return Object.values(item).join(' | ');\n      }\n      return String(item);\n    }).join('\\n');\n  }\n  if (typeof val === 'object' && val !== null) {\n    if (val.churn_risk_level) {\n      let r = 'Risk Level: ' + val.churn_risk_level;\n      const d = val.key_drivers;\n      if (Array.isArray(d)) r += '\\n' + d.map(x => '* ' + x).join('\\n');\n      else if (d) r += '\\n' + String(d);\n      return r;\n    }\n    return Object.entries(val).map(([k, v]) => k + ': ' + v).join('\\n');\n  }\n  return String(val || 'Analysis not available.');\n}\n\nconst FALLBACK = {\n  executive_summary:         'Analysis not available.',\n  kpi_interpretation:        'Analysis not available.',\n  churn_risk:                'Analysis not available.',\n  growth_opportunities:      'Analysis not available.',\n  strategic_recommendations: 'Analysis not available.',\n  actionable_recommendations:'Analysis not available.'\n};\n\nlet aiRaw;\ntry {\n  const cleaned = rawText.replace(/^```json\\s*/i,'').replace(/^```\\s*/,'').replace(/\\s*```$/,'').trim();\n  aiRaw = JSON.parse(cleaned);\n} catch(e) {\n  aiRaw = { ...FALLBACK, executive_summary: rawText || 'Analysis not available.' };\n}\n\n// Normalise every field to a plain string\nconst aiParsed = {\n  health_score_narrative:   normalizeAI(groq2Input.health_score_narrative || 'Not available.'),\n  executive_summary:         normalizeAI(aiRaw.executive_summary),\n  kpi_interpretation:        normalizeAI(aiRaw.kpi_interpretation),\n  churn_risk:                normalizeAI(aiRaw.churn_risk),\n  growth_opportunities:      normalizeAI(aiRaw.growth_opportunities),\n  strategic_recommendations: normalizeAI(aiRaw.strategic_recommendations),\n  actionable_recommendations:normalizeAI(aiRaw.actionable_recommendations)\n};\n\nconst payload = {\n  overall:         groq2Input.overall,\n  monthly_kpis:    groq2Input.monthly_kpis,\n  dataset_summary: groq2Input.dataset_summary,\n  health_score:    groq2Input.health_score,\n  ai_parsed:       aiParsed\n};\nconst dataB64 = Buffer.from(JSON.stringify(payload), 'utf-8').toString('base64');\nconst cmd_run_report = 'python C:/n8n-workspace/' + ci + '_make_report.py ' + ci + ' ' + dataB64;\n\nreturn [{ json: { chat_id: ci, cmd_run_report } }];"
+      },
+      "id": "9ebf718a-66c7-45bb-8995-aa9caa1e5ab3",
+      "name": "Prepare Report Data",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        5240,
+        400
+      ]
+    },
+    {
+      "parameters": {
+        "filePath": "={{ 'C:\\\\n8n-workspace\\\\' + $('Set Bot Config').first().json.chat_id + '_saas_report.pdf' }}",
+        "options": {}
+      },
+      "id": "0b8e1436-1295-44cc-a1a0-94be81438d8e",
+      "name": "Read PDF Binary",
+      "type": "n8n-nodes-base.readBinaryFile",
+      "typeVersion": 1,
+      "position": [
+        6440,
+        400
+      ]
+    },
+    {
+      "parameters": {
+        "resource": "message",
+        "operation": "sendDocument",
+        "chatId": "={{ $('Set Bot Config').first().json.chat_id }}",
+        "binaryData": true,
+        "binaryPropertyName": "data",
+        "additionalFields": {
+          "caption": "Your *SaaS Intelligence Report* is ready!\n\nIncludes: Dataset Intelligence Summary, Health Score, KPI Dashboard, Charts, AI Analysis & Actionable Recommendations.",
+          "parse_mode": "Markdown"
+        }
+      },
+      "id": "e3767336-fc3b-47a4-986e-f92fa6a7ae05",
+      "name": "Send PDF to User",
+      "type": "n8n-nodes-base.telegram",
+      "typeVersion": 1.2,
+      "position": [
+        6680,
+        400
+      ],
+      "credentials": {
+        "telegramApi": {
+          "id": "1",
+          "name": "Telegram Bot Account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "command": "={{ \"python -c \\\"import base64,sys; exec(base64.b64decode('aW1wb3J0IG9zLHN5cwpjaT1zeXMuYXJndlsxXQp3cD0nQzovbjhuLXdvcmtzcGFjZScKZm9yIGYgaW4gWydfZGF0YXNldC56aXAnLCdfa3Bpcy5qc29uJywnX2NoYXJ0X2dlbi5weScsJ19tYWtlX3JlcG9ydC5weScsCiAgICAgICAgICAnX2NoYXJ0X21yci5wbmcnLCdfY2hhcnRfY3VzdG9tZXJzLnBuZycsJ19jaGFydF9jaHVybi5wbmcnLAogICAgICAgICAgJ19yZXBvcnQuaHRtbCcsJ19zYWFzX3JlcG9ydC5wZGYnXToKICAgIHA9d3ArJy8nK2NpK2YKICAgIHRyeToKICAgICAgICBpZiBvcy5wYXRoLmV4aXN0cyhwKTogb3MucmVtb3ZlKHApCiAgICBleGNlcHQ6IHBhc3MKcHJpbnQoJ0NMRUFOVVBfT0snKQo=').decode('utf-8'))\\\" \" + $('Set Bot Config').first().json.chat_id }}"
+      },
+      "id": "7a673e51-a98f-4b82-a9bd-8c1c138ac139",
+      "name": "Cleanup Temp Files",
+      "type": "n8n-nodes-base.executeCommand",
+      "typeVersion": 1,
+      "position": [
+        6920,
+        400
+      ]
+    },
+    {
+      "parameters": {
+        "mode": "runOnceForAllItems",
+        "jsCode": "const d  = $('Compute Dataset Intelligence').first().json;\nconst ci = d.chat_id;\nconst hs = d.health_score;\n\nconst systemMsg = (\n  'You are a senior SaaS analyst. Return ONLY valid JSON — no markdown, no code fences, no extra text. '\n  + 'The JSON must have exactly one key: health_score_narrative (string, 2-3 sentences).'\n);\n\nconst userMsg = [\n  'A SaaS business received a programmatic health score of ' + hs.score + '/100.',\n  'Score breakdown:',\n  '  Churn Control:        ' + hs.churn_pts  + '/35 pts  (current churn rate: ' + d.overall.churn_rate  + '%)',\n  '  Growth Rate:          ' + hs.growth_pts + '/35 pts  (M1→M3 growth: '       + d.overall.growth_rate + '%)',\n  '  ARPU Stability:       ' + hs.arpu_pts   + '/15 pts',\n  '  Customer Acquisition: ' + hs.newcust_pts+ '/15 pts  (new customers: '      + d.overall.new_customers + ')',\n  '',\n  'Write a health_score_narrative: explain what the score means for this business in 2-3 sentences.',\n  'Be specific about the dominant factors driving the score up or down.',\n  'Return ONLY: {\"health_score_narrative\": \"...\"}'\n].join('\\n');\n\nreturn [{\n  json: {\n    chat_id: ci,\n    groq_payload_1: {\n      model:       'llama-3.1-8b-instant',\n      max_tokens:  300,\n      temperature: 0.4,\n      messages: [\n        { role: 'system', content: systemMsg },\n        { role: 'user',   content: userMsg   }\n      ]\n    }\n  }\n}];"
+      },
+      "id": "439e3a60-fa9e-4360-81ae-4a1edcd8b312",
+      "name": "Build Groq Payload 1",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        3800,
+        400
+      ]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "https://api.groq.com/openai/v1/chat/completions",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "Authorization",
+              "value": "={{ 'Bearer ' + $('Set Bot Config').first().json.groq_key }}"
+            },
+            {
+              "name": "Content-Type",
+              "value": "application/json"
+            }
+          ]
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ $json.groq_payload_1 }}",
+        "options": {}
+      },
+      "id": "f8c4eb24-5e44-45cb-ab60-3988baed8b2b",
+      "name": "Call Groq AI 1",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        4040,
+        400
+      ]
+    },
+    {
+      "parameters": {
+        "mode": "runOnceForAllItems",
+        "jsCode": "const resp = $input.first().json;\nconst raw  = (resp.choices && resp.choices[0] && resp.choices[0].message)\n             ? resp.choices[0].message.content.trim()\n             : '';\n\nlet narrative = 'Health score analysis not available.';\ntry {\n  const cleaned = raw.replace(/^```json\\s*/i,'').replace(/^```\\s*/,'').replace(/\\s*```$/,'').trim();\n  const parsed  = JSON.parse(cleaned);\n  narrative     = parsed.health_score_narrative || narrative;\n} catch(e) {\n  // If AI returned plain text instead of JSON, use it directly\n  if (raw.length > 10) narrative = raw;\n}\n\nconst dsNode = $('Compute Dataset Intelligence').first().json;\n\nreturn [{\n  json: {\n    chat_id:               dsNode.chat_id,\n    health_score_narrative: narrative,\n    // Forward everything needed for call 2\n    overall:               dsNode.overall,\n    monthly_kpis:          dsNode.monthly_kpis,\n    dataset_summary:       dsNode.dataset_summary,\n    health_score:          dsNode.health_score\n  }\n}];"
+      },
+      "id": "70e1d6e8-9ab1-40af-b692-a079fa451763",
+      "name": "Parse Groq Response 1",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        4280,
+        400
+      ]
+    },
+    {
+      "parameters": {
+        "mode": "runOnceForAllItems",
+        "jsCode": "const d  = $input.first().json;\nconst ci = d.chat_id;\nconst ds = d.dataset_summary;\n\nconst systemMsg = (\n  'You are a senior SaaS analyst. Return ONLY valid JSON — no markdown, no code fences, no extra text. '\n  + 'The JSON must have exactly these 6 keys: '\n  + 'executive_summary, kpi_interpretation, churn_risk, '\n  + 'growth_opportunities, strategic_recommendations, actionable_recommendations.'\n);\n\nconst userMsg = [\n  'Analyze these SaaS metrics and return a JSON object with exactly 6 keys:',\n  '',\n  '- executive_summary: 3-sentence overview of business performance',\n  '- kpi_interpretation: bullet-point interpretation of each KPI',\n  '- churn_risk: churn risk level and the 2-3 key drivers',\n  '- growth_opportunities: 3 specific data-backed growth levers',\n  '- strategic_recommendations: 3 medium-term strategic moves (6-12 months)',\n  '- actionable_recommendations: 5 specific immediate action items numbered 1-5',\n  '',\n  'Current Month KPIs: ' + JSON.stringify(d.overall),\n  'Monthly Trend: '      + JSON.stringify(d.monthly_kpis),\n  'Dataset Scope: '      + ds.rows_analyzed + ' rows, ' + ds.unique_customers + ' unique customers, ' + ds.date_range\n].join('\\n');\n\nreturn [{\n  json: {\n    chat_id: ci,\n    // Forward health score narrative from call 1\n    health_score_narrative: d.health_score_narrative,\n    health_score:           d.health_score,\n    dataset_summary:        ds,\n    overall:                d.overall,\n    monthly_kpis:           d.monthly_kpis,\n    groq_payload_2: {\n      model:       'llama-3.1-8b-instant',\n      max_tokens:  2000,\n      temperature: 0.4,\n      messages: [\n        { role: 'system', content: systemMsg },\n        { role: 'user',   content: userMsg   }\n      ]\n    }\n  }\n}];"
+      },
+      "id": "f5fec84b-dcd8-4305-b2d3-ee8beeeb2cea",
+      "name": "Build Groq Payload 2",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        4520,
+        400
+      ]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "https://api.groq.com/openai/v1/chat/completions",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "Authorization",
+              "value": "={{ 'Bearer ' + $('Set Bot Config').first().json.groq_key }}"
+            },
+            {
+              "name": "Content-Type",
+              "value": "application/json"
+            }
+          ]
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ $json.groq_payload_2 }}",
+        "options": {}
+      },
+      "id": "324aad8a-1cc1-426a-9852-f9aa0b13ccaa",
+      "name": "Call Groq AI 2",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        4760,
+        400
+      ]
+    },
+    {
+      "parameters": {
+        "command": "={{ \"python -c \\\"import base64; open('C:/n8n-workspace/\" + $('Set Bot Config').first().json.chat_id + \"_make_report.py','wb').write(base64.b64decode('aW1wb3J0IHN5cywganNvbiwgYmFzZTY0LCBzdWJwcm9jZXNzCgpjaSAgID0gc3lzLmFyZ3ZbMV0KZGF0YSA9IGpzb24ubG9hZHMoYmFzZTY0LmI2NGRlY29kZShzeXMuYXJndlsyXSkuZGVjb2RlKCd1dGYtOCcpKQoKb3YgPSBkYXRhWydvdmVyYWxsJ10KbWsgPSBkYXRhWydtb250aGx5X2twaXMnXQpkcyA9IGRhdGEuZ2V0KCdkYXRhc2V0X3N1bW1hcnknLCB7fSkKaHMgPSBkYXRhLmdldCgnaGVhbHRoX3Njb3JlJywge30pCmFpID0gZGF0YS5nZXQoJ2FpX3BhcnNlZCcsIHt9KQp3cCA9ICdDOi9uOG4td29ya3NwYWNlJwoKZGVmIGZkKHYpOgogICAgdHJ5OiByZXR1cm4gJyQnICsgJ3s6LC4yZn0nLmZvcm1hdChmbG9hdCh2KSkKICAgIGV4Y2VwdDogcmV0dXJuICckMC4wMCcKZGVmIGZwKHYpOgogICAgdHJ5OiByZXR1cm4gJ3s6LjJmfSUnLmZvcm1hdChmbG9hdCh2KSkKICAgIGV4Y2VwdDogcmV0dXJuICcwLjAwJScKZGVmIGZuKHYpOgogICAgdHJ5OiByZXR1cm4gJ3s6LH0nLmZvcm1hdChpbnQoZmxvYXQodikpKQogICAgZXhjZXB0OiByZXR1cm4gJzAnCmRlZiBlc2Mocyk6CiAgICByZXR1cm4gc3RyKHMpLnJlcGxhY2UoJyYnLCcmYW1wOycpLnJlcGxhY2UoJzwnLCcmbHQ7JykucmVwbGFjZSgnPicsJyZndDsnKQoKZGVmIG5vcm1hbGl6ZSh2YWwpOgogICAgIiIiQ29udmVydCBhbnkgQUkgcmVzcG9uc2UgdmFsdWUgKHN0ciwgbGlzdCwgZGljdCkgdG8gY2xlYW4gcmVhZGFibGUgdGV4dC4iIiIKICAgIGlmIGlzaW5zdGFuY2UodmFsLCBzdHIpOiByZXR1cm4gdmFsCiAgICBpZiBpc2luc3RhbmNlKHZhbCwgbGlzdCk6CiAgICAgICAgcGFydHMgPSBbXQogICAgICAgIGZvciBpdGVtIGluIHZhbDoKICAgICAgICAgICAgaWYgaXNpbnN0YW5jZShpdGVtLCBzdHIpOgogICAgICAgICAgICAgICAgcGFydHMuYXBwZW5kKGl0ZW0pCiAgICAgICAgICAgIGVsaWYgaXNpbnN0YW5jZShpdGVtLCBkaWN0KToKICAgICAgICAgICAgICAgIGlmICdsZXZlcicgaW4gaXRlbSBhbmQgJ2Rlc2NyaXB0aW9uJyBpbiBpdGVtOgogICAgICAgICAgICAgICAgICAgIHBhcnRzLmFwcGVuZCgnKiAnICsgaXRlbVsnbGV2ZXInXSArICc6ICcgKyBzdHIoaXRlbS5nZXQoJ2Rlc2NyaXB0aW9uJywnJykpKQogICAgICAgICAgICAgICAgZWxzZToKICAgICAgICAgICAgICAgICAgICBwYXJ0cy5hcHBlbmQoJyB8ICcuam9pbihzdHIodikgZm9yIHYgaW4gaXRlbS52YWx1ZXMoKSkpCiAgICAgICAgICAgIGVsc2U6CiAgICAgICAgICAgICAgICBwYXJ0cy5hcHBlbmQoc3RyKGl0ZW0pKQogICAgICAgIHJldHVybiAnXG4nLmpvaW4ocGFydHMpCiAgICBpZiBpc2luc3RhbmNlKHZhbCwgZGljdCk6CiAgICAgICAgaWYgJ2NodXJuX3Jpc2tfbGV2ZWwnIGluIHZhbDoKICAgICAgICAgICAgcmVzdWx0ID0gJ1Jpc2sgTGV2ZWw6ICcgKyBzdHIodmFsWydjaHVybl9yaXNrX2xldmVsJ10pCiAgICAgICAgICAgIGRyaXZlcnMgPSB2YWwuZ2V0KCdrZXlfZHJpdmVycycsIFtdKQogICAgICAgICAgICBpZiBpc2luc3RhbmNlKGRyaXZlcnMsIGxpc3QpOgogICAgICAgICAgICAgICAgcmVzdWx0ICs9ICdcbicgKyAnXG4nLmpvaW4oJyogJyArIHN0cihkKSBmb3IgZCBpbiBkcml2ZXJzKQogICAgICAgICAgICBlbGlmIGRyaXZlcnM6CiAgICAgICAgICAgICAgICByZXN1bHQgKz0gJ1xuJyArIHN0cihkcml2ZXJzKQogICAgICAgICAgICByZXR1cm4gcmVzdWx0CiAgICAgICAgcmV0dXJuICdcbicuam9pbihzdHIoaykgKyAnOiAnICsgc3RyKHYpIGZvciBrLCB2IGluIHZhbC5pdGVtcygpKQogICAgcmV0dXJuIHN0cih2YWwpIGlmIHZhbCBlbHNlICdBbmFseXNpcyBub3QgYXZhaWxhYmxlLicKCnNjb3JlID0gaW50KGhzLmdldCgnc2NvcmUnLCAwKSkKaWYgc2NvcmUgPj0gNzU6ICAgc2MsIHNsID0gJyMyN0FFNjAnLCAnSGVhbHRoeScKZWxpZiBzY29yZSA+PSA1MDogc2MsIHNsID0gJyNFNjdFMjInLCAnTW9kZXJhdGUnCmVsc2U6ICAgICAgICAgICAgIHNjLCBzbCA9ICcjRTc0QzNDJywgJ0F0IFJpc2snCgpjaHVybl9wdHMgICA9IGludChocy5nZXQoJ2NodXJuX3B0cycsICAgMCkpCmdyb3d0aF9wdHMgID0gaW50KGhzLmdldCgnZ3Jvd3RoX3B0cycsICAwKSkKYXJwdV9wdHMgICAgPSBpbnQoaHMuZ2V0KCdhcnB1X3B0cycsICAgIDApKQpuZXdjdXN0X3B0cyA9IGludChocy5nZXQoJ25ld2N1c3RfcHRzJywgMCkpCgpzY29yZV9uYXJyYXRpdmUgPSBlc2Mobm9ybWFsaXplKGFpLmdldCgnaGVhbHRoX3Njb3JlX25hcnJhdGl2ZScsICdOb3QgYXZhaWxhYmxlLicpKSkKZXhlY19zdW1tYXJ5ICAgID0gZXNjKG5vcm1hbGl6ZShhaS5nZXQoJ2V4ZWN1dGl2ZV9zdW1tYXJ5JywgICAgICAgICdOb3QgYXZhaWxhYmxlLicpKSkKa3BpX2ludGVycCAgICAgID0gZXNjKG5vcm1hbGl6ZShhaS5nZXQoJ2twaV9pbnRlcnByZXRhdGlvbicsICAgICAgICdOb3QgYXZhaWxhYmxlLicpKSkKY2h1cm5fcmlzayAgICAgID0gZXNjKG5vcm1hbGl6ZShhaS5nZXQoJ2NodXJuX3Jpc2snLCAgICAgICAgICAgICAgICdOb3QgYXZhaWxhYmxlLicpKSkKZ3Jvd3RoX29wcHMgICAgID0gZXNjKG5vcm1hbGl6ZShhaS5nZXQoJ2dyb3d0aF9vcHBvcnR1bml0aWVzJywgICAgICdOb3QgYXZhaWxhYmxlLicpKSkKc3RyYXRfcmVjcyAgICAgID0gZXNjKG5vcm1hbGl6ZShhaS5nZXQoJ3N0cmF0ZWdpY19yZWNvbW1lbmRhdGlvbnMnLCdOb3QgYXZhaWxhYmxlLicpKSkKYWN0aW9uX3JlY3MgICAgID0gZXNjKG5vcm1hbGl6ZShhaS5nZXQoJ2FjdGlvbmFibGVfcmVjb21tZW5kYXRpb25zJywnTm90IGF2YWlsYWJsZS4nKSkpCgpkZWYgYmFyX3JvdyhsYWJlbCwgcHRzLCBtYXhwdHMsIGNvbG9yKToKICAgIHBjdCA9IGludChwdHMgLyBtYXhwdHMgKiAxMDApIGlmIG1heHB0cyA+IDAgZWxzZSAwCiAgICBmaWxsZWQgPSBtYXgoMSwgcGN0KQogICAgZW1wdHkgID0gMTAwIC0gZmlsbGVkCiAgICByZXR1cm4gKAogICAgICAgICc8dHI+JwogICAgICAgICc8dGQgc3R5bGU9ImZvbnQtc2l6ZToxMXB4O2NvbG9yOiM1NTU7cGFkZGluZzo0cHggMDt3aWR0aDoxMzBweDt3aGl0ZS1zcGFjZTpub3dyYXAiPicgKyBsYWJlbCArICc8L3RkPicKICAgICAgICAnPHRkIHN0eWxlPSJwYWRkaW5nOjRweCA4cHg7d2lkdGg6MTYwcHgiPicKICAgICAgICAnPHRhYmxlIHdpZHRoPSIxMDAlIiBoZWlnaHQ9IjgiIGNlbGxzcGFjaW5nPSIwIiBjZWxscGFkZGluZz0iMCIgc3R5bGU9ImJvcmRlci1yYWRpdXM6NHB4O2JhY2tncm91bmQ6I2U4ZThlOCI+JwogICAgICAgICc8dHI+JwogICAgICAgICc8dGQgd2lkdGg9IicgKyBzdHIocGN0KSArICclIiBzdHlsZT0iYmFja2dyb3VuZDonICsgY29sb3IgKyAnO2JvcmRlci1yYWRpdXM6NHB4O2hlaWdodDo4cHgiPjwvdGQ+JwogICAgICAgICc8dGQgd2lkdGg9IicgKyBzdHIoMTAwIC0gcGN0KSArICclIj48L3RkPicKICAgICAgICAnPC90cj48L3RhYmxlPicKICAgICAgICAnPC90ZD4nCiAgICAgICAgJzx0ZCBzdHlsZT0iZm9udC1zaXplOjExcHg7Zm9udC13ZWlnaHQ6NzAwO2NvbG9yOiMxYTI3NDQ7cGFkZGluZzo0cHggMDt3aGl0ZS1zcGFjZTpub3dyYXAiPicgKyBzdHIocHRzKSArICcvJyArIHN0cihtYXhwdHMpICsgJzwvdGQ+JwogICAgICAgICc8L3RyPicKICAgICkKCmRlZiBrcGlfY2FyZChsYWJlbCwgdmFsdWUsIHdpZHRoPSczMyUnKToKICAgIHJldHVybiAoCiAgICAgICAgJzx0ZCB3aWR0aD0iJyArIHdpZHRoICsgJyIgc3R5bGU9InBhZGRpbmc6NXB4Ij4nCiAgICAgICAgJzx0YWJsZSB3aWR0aD0iMTAwJSIgY2VsbHNwYWNpbmc9IjAiIGNlbGxwYWRkaW5nPSIwIiBzdHlsZT0iYmFja2dyb3VuZDojRUJGNUZCO2JvcmRlcjoxcHggc29saWQgI0FFRDZGMTtib3JkZXItcmFkaXVzOjhweCI+JwogICAgICAgICc8dHI+PHRkIHN0eWxlPSJwYWRkaW5nOjE0cHggMTBweDt0ZXh0LWFsaWduOmNlbnRlciI+JwogICAgICAgICc8ZGl2IHN0eWxlPSJmb250LXNpemU6MTBweDt0ZXh0LXRyYW5zZm9ybTp1cHBlcmNhc2U7Y29sb3I6IzU1NTtsZXR0ZXItc3BhY2luZzouNXB4Ij4nICsgbGFiZWwgKyAnPC9kaXY+JwogICAgICAgICc8ZGl2IHN0eWxlPSJmb250LXNpemU6MTlweDtmb250LXdlaWdodDo3MDA7Y29sb3I6IzFhMjc0NDttYXJnaW4tdG9wOjZweCI+JyArIHZhbHVlICsgJzwvZGl2PicKICAgICAgICAnPC90ZD48L3RyPjwvdGFibGU+JwogICAgICAgICc8L3RkPicKICAgICkKCmRlZiBkaXNfaXRlbShsYWJlbCwgdmFsdWUpOgogICAgcmV0dXJuICgKICAgICAgICAnPHRkIHdpZHRoPSIzMyUiIHN0eWxlPSJwYWRkaW5nOjZweCA4cHgiPicKICAgICAgICAnPGRpdiBzdHlsZT0iZm9udC1zaXplOjEwcHg7dGV4dC10cmFuc2Zvcm06dXBwZXJjYXNlO2NvbG9yOiM2NjY7bGV0dGVyLXNwYWNpbmc6LjRweCI+JyArIGxhYmVsICsgJzwvZGl2PicKICAgICAgICAnPGRpdiBzdHlsZT0iZm9udC1zaXplOjEzcHg7Zm9udC13ZWlnaHQ6NzAwO2NvbG9yOiMwZDFiMmE7bWFyZ2luLXRvcDozcHgiPicgKyB2YWx1ZSArICc8L2Rpdj4nCiAgICAgICAgJzwvdGQ+JwogICAgKQoKZGVmIGFpX2Jsb2NrKHRpdGxlLCBjb250ZW50KToKICAgIHJldHVybiAoCiAgICAgICAgJzxkaXYgc3R5bGU9Im1hcmdpbi1ib3R0b206MTZweCI+JwogICAgICAgICc8ZGl2IHN0eWxlPSJmb250LXNpemU6MTNweDtmb250LXdlaWdodDo3MDA7Y29sb3I6IzE1NjVDMDttYXJnaW4tYm90dG9tOjVweDsnCiAgICAgICAgJ2JvcmRlci1ib3R0b206MXB4IHNvbGlkICNlOGYwZmU7cGFkZGluZy1ib3R0b206NHB4Ij4nICsgdGl0bGUgKyAnPC9kaXY+JwogICAgICAgICc8ZGl2IHN0eWxlPSJmb250'))\\\"\" }}"
+      },
+      "id": "0a72873f-2376-41af-b8e3-7f5d819b2028",
+      "name": "Write Report Script Part 1",
+      "type": "n8n-nodes-base.executeCommand",
+      "typeVersion": 1,
+      "position": [
+        5480,
+        400
+      ]
+    },
+    {
+      "parameters": {
+        "command": "={{ \"python -c \\\"import base64; open('C:/n8n-workspace/\" + $('Set Bot Config').first().json.chat_id + \"_make_report.py','ab').write(base64.b64decode('LXNpemU6MTJweDtjb2xvcjojMzMzO2xpbmUtaGVpZ2h0OjEuNzU7d2hpdGUtc3BhY2U6cHJlLXdyYXAiPicgKyBjb250ZW50ICsgJzwvZGl2PicKICAgICAgICAnPC9kaXY+JwogICAgKQoKZGVmIG1rX3JvdyhrZXksIGxibCwgYmcpOgogICAgciA9IG1rLmdldChrZXksIHt9KQogICAgcmV0dXJuICgKICAgICAgICAnPHRyIHN0eWxlPSJiYWNrZ3JvdW5kOicgKyBiZyArICciPicKICAgICAgICAnPHRkIHN0eWxlPSJwYWRkaW5nOjlweCAxMnB4O2JvcmRlci1ib3R0b206MXB4IHNvbGlkICNlZWU7Zm9udC13ZWlnaHQ6NjAwO2NvbG9yOiMwZDFiMmEiPicgKyBsYmwgKyAnPC90ZD4nCiAgICAgICAgJzx0ZCBzdHlsZT0icGFkZGluZzo5cHggMTJweDtib3JkZXItYm90dG9tOjFweCBzb2xpZCAjZWVlIj4nICsgZmQoci5nZXQoJ21ycicsIDApKSArICc8L3RkPicKICAgICAgICAnPHRkIHN0eWxlPSJwYWRkaW5nOjlweCAxMnB4O2JvcmRlci1ib3R0b206MXB4IHNvbGlkICNlZWU7dGV4dC1hbGlnbjpjZW50ZXIiPicgKyBmbihyLmdldCgnYWN0aXZlX2N1c3RvbWVycycsIDApKSArICc8L3RkPicKICAgICAgICAnPHRkIHN0eWxlPSJwYWRkaW5nOjlweCAxMnB4O2JvcmRlci1ib3R0b206MXB4IHNvbGlkICNlZWU7dGV4dC1hbGlnbjpjZW50ZXIiPicgKyBmbihyLmdldCgnY2h1cm5lZF9jdXN0b21lcnMnLCAwKSkgKyAnPC90ZD4nCiAgICAgICAgJzx0ZCBzdHlsZT0icGFkZGluZzo5cHggMTJweDtib3JkZXItYm90dG9tOjFweCBzb2xpZCAjZWVlO3RleHQtYWxpZ246Y2VudGVyIj4nICsgZnAoci5nZXQoJ2NodXJuX3JhdGUnLCAwKSkgKyAnPC90ZD4nCiAgICAgICAgJzx0ZCBzdHlsZT0icGFkZGluZzo5cHggMTJweDtib3JkZXItYm90dG9tOjFweCBzb2xpZCAjZWVlIj4nICsgZmQoci5nZXQoJ2FycHUnLCAwKSkgKyAnPC90ZD4nCiAgICAgICAgJzwvdHI+JwogICAgKQoKZGVmIGgyKHRleHQpOgogICAgcmV0dXJuICgKICAgICAgICAnPGRpdiBzdHlsZT0iZm9udC1zaXplOjE0cHg7Zm9udC13ZWlnaHQ6NzAwO2NvbG9yOiMwZDFiMmE7JwogICAgICAgICdib3JkZXItbGVmdDo0cHggc29saWQgIzE1NjVDMDtwYWRkaW5nLWxlZnQ6MTBweDttYXJnaW46MjRweCAwIDEycHgiPicgKyB0ZXh0ICsgJzwvZGl2PicKICAgICkKCmh0bWwgPSAoCic8IURPQ1RZUEUgaHRtbD48aHRtbCBsYW5nPSJlbiI+PGhlYWQ+PG1ldGEgY2hhcnNldD0iVVRGLTgiPicKJzx0aXRsZT5TYWFTIEludGVsbGlnZW5jZSBSZXBvcnQ8L3RpdGxlPicKJzxzdHlsZT5ib2R5e2ZvbnQtZmFtaWx5OkFyaWFsLEhlbHZldGljYSxzYW5zLXNlcmlmO2ZvbnQtc2l6ZToxM3B4O2NvbG9yOiMxYTFhMmU7JwonbWFyZ2luOjA7cGFkZGluZzoyNHB4IDMycHg7bGluZS1oZWlnaHQ6MS42fXRhYmxle2JvcmRlci1jb2xsYXBzZTpjb2xsYXBzZX08L3N0eWxlPicKJzwvaGVhZD48Ym9keT4nCgojIOKUgOKUgCBIRUFERVIg4pSA4pSA4pSA4pSA4pSA4pSA4pSA4pSA4pSA4pSA4pSA4pSA4pSA4pSA4pSA4pSA4pSA4pSA4pSA4pSA4pSA4pSA4pSA4pSA4pSA4pSA4pSA4pSA4pSA4pSA4pSA4pSA4pSA4pSA4pSA4pSA4pSA4pSA4pSA4pSA4pSA4pSA4pSA4pSA4pSA4pSA4pSA4pSA4pSA4pSA4pSA4pSA4pSA4pSA4pSA4pSA4pSA4pSA4pSA4pSA4pSA4pSA4pSA4pSA4pSA4pSACic8dGFibGUgd2lkdGg9IjEwMCUiIGNlbGxzcGFjaW5nPSIwIiBjZWxscGFkZGluZz0iMCIgc3R5bGU9ImJhY2tncm91bmQ6IzBkMWIyYTsnCidib3JkZXItcmFkaXVzOjEwcHg7bWFyZ2luLWJvdHRvbToyNHB4Ij4nCic8dHI+PHRkIHN0eWxlPSJwYWRkaW5nOjI2cHggMzBweCI+JwonPGRpdiBzdHlsZT0iZm9udC1zaXplOjIycHg7Zm9udC13ZWlnaHQ6NzAwO2NvbG9yOiNmZmY7bWFyZ2luLWJvdHRvbTo2cHgiPicKJ1NhYVMgSW50ZWxsaWdlbmNlIFJlcG9ydDwvZGl2PicKJzxkaXYgc3R5bGU9ImZvbnQtc2l6ZToxMXB4O2NvbG9yOiM5MGI4ZDgiPkFJLVBvd2VyZWQgQW5hbHl0aWNzICZuYnNwO3wmbmJzcDsgQ29uZmlkZW50aWFsJwonICZuYnNwO3wmbmJzcDsgJyArIGVzYyhzdHIoZHMuZ2V0KCdkYXRlX3JhbmdlJywgJycpKSkgKyAnPC9kaXY+JwonPC90ZD48L3RyPjwvdGFibGU+JwoKIyDilIDilIAgU0VDVElPTiAxOiBEYXRhc2V0IEludGVsbGlnZW5jZSBTdW1tYXJ5IOKUgOKUgOKUgOKUgOKUgOKUgOKUgOKUgOKUgOKUgOKUgOKUgOKUgOKUgOKUgOKUgOKUgOKUgOKUgOKUgOKUgOKUgOKUgOKUgOKUgOKUgOKUgOKUgOKUgOKUgOKUgOKUgOKUgOKUgAorIGgyKCdEYXRhc2V0IEludGVsbGlnZW5jZSBTdW1tYXJ5JykgKwonPHRhYmxlIHdpZHRoPSIxMDAlIiBjZWxsc3BhY2luZz0iMCIgY2VsbHBhZGRpbmc9IjAiIHN0eWxlPSJiYWNrZ3JvdW5kOiNmOGZhZmY7JwonYm9yZGVyOjFweCBzb2xpZCAjYzVkMGY1O2JvcmRlci1yYWRpdXM6MTBweDttYXJnaW4tYm90dG9tOjIwcHgiPicKJzx0cj48dGQgc3R5bGU9InBhZGRpbmc6MThweCAyMHB4Ij4nCic8dGFibGUgd2lkdGg9IjEwMCUiIGNlbGxzcGFjaW5nPSIwIiBjZWxscGFkZGluZz0iMCI+JwonPHRyPicKKyBkaXNfaXRlbSgnRmlsZXMgUHJvY2Vzc2VkJywgICAgc3RyKGRzLmdldCgnZmlsZXNfcHJvY2Vzc2VkJywgMykpICsgJyBDU1YgZmlsZXMnKQorIGRpc19pdGVtKCdSb3dzIEFuYWx5emVkJywgICAgICBmbihkcy5nZXQoJ3Jvd3NfYW5hbHl6ZWQnLCAwKSkgKyAnIHJvd3MnKQorIGRpc19pdGVtKCdVbmlxdWUgQ3VzdG9tZXJzJywgICBmbihkcy5nZXQoJ3VuaXF1ZV9jdXN0b21lcnMnLCAwKSkpICsKJzwvdHI+JwonPHRyPicKKyBkaXNfaXRlbSgnRGF0ZSBSYW5nZScsICAgICAgICAgZXNjKHN0cihkcy5nZXQoJ2RhdGVfcmFuZ2UnLCAnTi9BJykpKSkKKyBkaXNfaXRlbSgnRHVwbGljYXRlcyBSZW1vdmVkJywgZm4oZHMuZ2V0KCdkdXBsaWNhdGVzX3JlbW92ZWQnLCAwKSkgKyAnIHJvd3MnKQorIGRpc19pdGVtKCdEYXRhc2V0IFR5cGUnLCAgICAgICAnU2FhUyBTdWJzY3JpcHRpb24nKSArCic8L3RyPicKJzwvdGFibGU+JwonPC90ZD48L3RyPjwvdGFibGU+JwoKIyDilIDilIAgU0VDVElPTiAyOiBIZWFsdGggU2NvcmUg4pSA4pSA4pSA4pSA4pSA4pSA4pSA4pSA4pSA4pSA4pSA4pSA4pSA4pSA4pSA4pSA4pSA4pSA4pSA4pSA4pSA4pSA4pSA4pSA4pSA4pSA4pSA4pSA4pSA4pSA4pSA4pSA4pSA4pSA4pSA4pSA4pSA4pSA4pSA4pSA4pSA4pSA4pSA4pSA4pSA4pSA4pSA4pSA4pSA4pSACisgaDIoJ0J1c2luZXNzIEhlYWx0aCBTY29yZScpICsKJzx0YWJsZSB3aWR0aD0iMTAwJSIgY2VsbHNwYWNpbmc9IjAiIGNlbGxwYWRkaW5nPSIwIiBzdHlsZT0iYmFja2dyb3VuZDojZmZmOycKJ2JvcmRlcjoxcHggc29saWQgI2RkZDtib3JkZXItcmFkaXVzOjEwcHg7bWFyZ2luLWJvdHRvbToyMHB4Ij4nCic8dHI+PHRkIHN0eWxlPSJwYWRkaW5nOjIwcHgiPicKJzx0YWJsZSB3aWR0aD0iMTAwJSIgY2VsbHNwYWNpbmc9IjAiIGNlbGxwYWRkaW5nPSIwIj4nCic8dHI+JwojIFNjb3JlIGNpcmNsZQonPHRkIHdpZHRoPSIxMTAiIHZhbGlnbj0idG9wIj4nCic8dGFibGUgd2lkdGg9IjkwIiBoZWlnaHQ9IjkwIiBjZWxsc3BhY2luZz0iMCIgY2VsbHBhZGRpbmc9IjAiICcKJ3N0eWxlPSJiYWNrZ3JvdW5kOicgKyBzYyArICc7Ym9yZGVyLXJhZGl1czo0NXB4Ij4nCic8dHI+PHRkIHN0eWxlPSJ0ZXh0LWFsaWduOmNlbnRlcjt2ZXJ0aWNhbC1hbGlnbjptaWRkbGU7aGVpZ2h0OjkwcHgiPicKJzxkaXYgc3R5bGU9ImZvbnQtc2l6ZToyNnB4O2ZvbnQtd2VpZ2h0OjcwMDtjb2xvcjojZmZmO2xpbmUtaGVpZ2h0OjEiPicgKyBzdHIoc2NvcmUpICsgJzwvZGl2PicKJzxkaXYgc3R5bGU9ImZvbnQtc2l6ZTo5cHg7Y29sb3I6cmdiYSgyNTUsMjU1LDI1NSwuODUpO3RleHQtdHJhbnNmb3JtOnVwcGVyY2FzZTsnCidsZXR0ZXItc3BhY2luZzouNXB4O21hcmdpbi10b3A6M3B4Ij4nICsgc2wgKyAnPC9kaXY+JwonPC90ZD48L3RyPjwvdGFibGU+JwonPC90ZD4nCiMgU2NvcmUgYnJlYWtkb3duCic8dGQgd2lkdGg9IjIzMCIgdmFsaWduPSJ0b3AiIHN0eWxlPSJwYWRkaW5nLWxlZnQ6MTZweCI+JwonPGRpdiBzdHlsZT0iZm9udC1zaXplOjEycHg7Zm9udC13ZWlnaHQ6NzAwO2NvbG9yOiMwZDFiMmE7bWFyZ2luLWJvdHRvbTo4cHgiPlNjb3JlIEJyZWFrZG93bjwvZGl2PicKJzx0YWJsZSBjZWxsc3BhY2luZz0iMCIgY2VsbHBhZGRpbmc9IjAiPicKKyBiYXJfcm93KCdDaHVybiBDb250cm9sJywgICBjaHVybl9wdHMsICAgMzUsICcjMTU2NUMwJykKKyBiYXJfcm93KCdHcm93dGggUmF0ZScsICAgICBncm93dGhfcHRzLCAgMzUsICcjMjdBRTYwJykKKyBiYXJfcm93KCdBUlBVIFN0YWJpbGl0eScsICBhcnB1X3B0cywgICAgMTUsICcjNkExQjlBJykKKyBiYXJfcm93KCdDdXN0b21lciBBY3EuJywgICBuZXdjdXN0X3B0cywgMTUsICcjRTY1MTAwJykgKwonPC90YWJsZT4nCic8L3RkPicKIyBBSSBOYXJyYXRpdmUKJzx0ZCB2YWxpZ249InRvcCIgc3R5bGU9InBhZGRpbmctbGVmdDoyMnB4Ij4nCic8ZGl2IHN0eWxlPSJmb250LXNpemU6MTJweDtmb250LXdlaWdodDo3MDA7Y29sb3I6IzBkMWIyYTttYXJnaW4tYm90dG9tOjhweCI+QUkgU2NvcmUgTmFycmF0aXZlPC9kaXY+JwonPGRpdiBzdHlsZT0iZm9udC1zaXplOjEycHg7Y29sb3I6IzQ0NDtsaW5lLWhlaWdodDoxLjY1Ij4nICsgc2NvcmVfbmFycmF0aXZlICsgJzwvZGl2PicKJzwvdGQ+JwonPC90cj4nCic8L3RhYmxlPicKJzwvdGQ+PC90cj48L3RhYmxlPicKCiMg4pSA4pSAIFNFQ1RJT04gMzogRXhlY3V0aXZlIEtQSXMg4pSA4pSA4pSA4pSA4pSA4pSA4pSA4pSA4pSA4pSA4pSA4pSA4pSA'))\\\"\" }}"
+      },
+      "id": "45e62e4b-3ba8-48e1-a79d-ea6dc4033715",
+      "name": "Write Report Script Part 2",
+      "type": "n8n-nodes-base.executeCommand",
+      "typeVersion": 1,
+      "position": [
+        5720,
+        400
+      ]
+    },
+    {
+      "parameters": {
+        "command": "={{ $('Prepare Report Data').first().json.cmd_run_report }}"
+      },
+      "id": "2bd98915-a09a-49c8-8d4f-b8d61285eecb",
+      "name": "Run Report Generator",
+      "type": "n8n-nodes-base.executeCommand",
+      "typeVersion": 1,
+      "position": [
+        6200,
+        400
+      ]
+    },
+    {
+      "parameters": {
+        "command": "={{ \"python -c \\\"import base64; open('C:/n8n-workspace/\" + $('Set Bot Config').first().json.chat_id + \"_make_report.py','ab').write(base64.b64decode('4pSA4pSA4pSA4pSA4pSA4pSA4pSA4pSA4pSA4pSA4pSA4pSA4pSA4pSA4pSA4pSA4pSA4pSA4pSA4pSA4pSA4pSA4pSA4pSA4pSA4pSA4pSA4pSA4pSA4pSA4pSA4pSA4pSA4pSA4pSACisgaDIoJ0V4ZWN1dGl2ZSBLUElzIOKAlCBMYXRlc3QgTW9udGgnKSArCic8dGFibGUgd2lkdGg9IjEwMCUiIGNlbGxzcGFjaW5nPSIwIiBjZWxscGFkZGluZz0iMCIgc3R5bGU9Im1hcmdpbi1ib3R0b206MjBweCI+JwonPHRyPicKKyBrcGlfY2FyZCgnTVJSJywgICAgICAgICAgICAgIGZkKG92LmdldCgnTVJSJywgMCkpKQorIGtwaV9jYXJkKCdBY3RpdmUgQ3VzdG9tZXJzJywgZm4ob3YuZ2V0KCdhY3RpdmVfY3VzdG9tZXJzJywgMCkpKQorIGtwaV9jYXJkKCdDaHVybiBSYXRlJywgICAgICAgZnAob3YuZ2V0KCdjaHVybl9yYXRlJywgMCkpKSArCic8L3RyPicKJzx0cj4nCisga3BpX2NhcmQoJ0dyb3d0aCBSYXRlJywgIGZwKG92LmdldCgnZ3Jvd3RoX3JhdGUnLCAwKSkpCisga3BpX2NhcmQoJ0FSUFUnLCAgICAgICAgIGZkKG92LmdldCgnQVJQVScsIDApKSkKKyBrcGlfY2FyZCgnTmV3IEN1c3RvbWVycycsZm4ob3YuZ2V0KCduZXdfY3VzdG9tZXJzJywgMCkpKSArCic8L3RyPicKJzwvdGFibGU+JwoKIyDilIDilIAgU0VDVElPTiA0OiBNb250aGx5IEJyZWFrZG93biDilIDilIDilIDilIDilIDilIDilIDilIDilIDilIDilIDilIDilIDilIDilIDilIDilIDilIDilIDilIDilIDilIDilIDilIDilIDilIDilIDilIDilIDilIDilIDilIDilIDilIDilIDilIDilIDilIDilIDilIDilIDilIDilIDilIDilIAKKyBoMignTW9udGhseSBUcmVuZCBCcmVha2Rvd24nKSArCic8dGFibGUgd2lkdGg9IjEwMCUiIGNlbGxzcGFjaW5nPSIwIiBjZWxscGFkZGluZz0iMCIgJwonc3R5bGU9Im1hcmdpbi1ib3R0b206MjBweDtib3JkZXI6MXB4IHNvbGlkICNkZGU0ZmY7Ym9yZGVyLXJhZGl1czo4cHgiPicKJzx0ciBzdHlsZT0iYmFja2dyb3VuZDojMGQxYjJhIj4nCic8dGggc3R5bGU9InBhZGRpbmc6MTBweCAxMnB4O3RleHQtYWxpZ246bGVmdDtjb2xvcjojZmZmO2ZvbnQtc2l6ZToxMnB4Ij5Nb250aDwvdGg+JwonPHRoIHN0eWxlPSJwYWRkaW5nOjEwcHggMTJweDt0ZXh0LWFsaWduOmxlZnQ7Y29sb3I6I2ZmZjtmb250LXNpemU6MTJweCI+TVJSPC90aD4nCic8dGggc3R5bGU9InBhZGRpbmc6MTBweCAxMnB4O3RleHQtYWxpZ246Y2VudGVyO2NvbG9yOiNmZmY7Zm9udC1zaXplOjEycHgiPkFjdGl2ZTwvdGg+JwonPHRoIHN0eWxlPSJwYWRkaW5nOjEwcHggMTJweDt0ZXh0LWFsaWduOmNlbnRlcjtjb2xvcjojZmZmO2ZvbnQtc2l6ZToxMnB4Ij5DaHVybmVkPC90aD4nCic8dGggc3R5bGU9InBhZGRpbmc6MTBweCAxMnB4O3RleHQtYWxpZ246Y2VudGVyO2NvbG9yOiNmZmY7Zm9udC1zaXplOjEycHgiPkNodXJuIFJhdGU8L3RoPicKJzx0aCBzdHlsZT0icGFkZGluZzoxMHB4IDEycHg7dGV4dC1hbGlnbjpsZWZ0O2NvbG9yOiNmZmY7Zm9udC1zaXplOjEycHgiPkFSUFU8L3RoPicKJzwvdHI+JworIG1rX3JvdygnbW9udGgxJywgJ01vbnRoIDEnLCAnI2ZmZmZmZicpCisgbWtfcm93KCdtb250aDInLCAnTW9udGggMicsICcjZjhmOWZmJykKKyBta19yb3coJ21vbnRoMycsICdNb250aCAzJywgJyNmZmZmZmYnKSArCic8L3RhYmxlPicKCiMg4pSA4pSAIFNFQ1RJT04gNTogQ2hhcnRzIOKUgOKUgOKUgOKUgOKUgOKUgOKUgOKUgOKUgOKUgOKUgOKUgOKUgOKUgOKUgOKUgOKUgOKUgOKUgOKUgOKUgOKUgOKUgOKUgOKUgOKUgOKUgOKUgOKUgOKUgOKUgOKUgOKUgOKUgOKUgOKUgOKUgOKUgOKUgOKUgOKUgOKUgOKUgOKUgOKUgOKUgOKUgOKUgOKUgOKUgOKUgOKUgOKUgOKUgOKUgOKUgAorIGgyKCdQZXJmb3JtYW5jZSBDaGFydHMnKSArCic8dGFibGUgd2lkdGg9IjEwMCUiIGNlbGxzcGFjaW5nPSIwIiBjZWxscGFkZGluZz0iMCIgc3R5bGU9Im1hcmdpbi1ib3R0b206MTBweCI+JwonPHRyPicKJzx0ZCB3aWR0aD0iNTAlIiBzdHlsZT0icGFkZGluZy1yaWdodDo1cHgiPicKJzxpbWcgc3JjPSInICsgd3AgKyAnLycgKyBjaSArICdfY2hhcnRfbXJyLnBuZyIgJwonc3R5bGU9IndpZHRoOjEwMCU7Ym9yZGVyLXJhZGl1czo2cHg7Ym9yZGVyOjFweCBzb2xpZCAjZGRlNGZmIi8+JwonPC90ZD4nCic8dGQgd2lkdGg9IjUwJSIgc3R5bGU9InBhZGRpbmctbGVmdDo1cHgiPicKJzxpbWcgc3JjPSInICsgd3AgKyAnLycgKyBjaSArICdfY2hhcnRfY3VzdG9tZXJzLnBuZyIgJwonc3R5bGU9IndpZHRoOjEwMCU7Ym9yZGVyLXJhZGl1czo2cHg7Ym9yZGVyOjFweCBzb2xpZCAjZGRlNGZmIi8+JwonPC90ZD4nCic8L3RyPicKJzwvdGFibGU+JwonPHRhYmxlIHdpZHRoPSIxMDAlIiBjZWxsc3BhY2luZz0iMCIgY2VsbHBhZGRpbmc9IjAiIHN0eWxlPSJtYXJnaW4tYm90dG9tOjIwcHgiPicKJzx0cj48dGQ+JwonPGltZyBzcmM9IicgKyB3cCArICcvJyArIGNpICsgJ19jaGFydF9jaHVybi5wbmciICcKJ3N0eWxlPSJ3aWR0aDoxMDAlO2JvcmRlci1yYWRpdXM6NnB4O2JvcmRlcjoxcHggc29saWQgI2RkZTRmZiIvPicKJzwvdGQ+PC90cj4nCic8L3RhYmxlPicKCiMg4pSA4pSAIFNFQ1RJT04gNjogQUkgRXhlY3V0aXZlIEFuYWx5c2lzIOKUgOKUgOKUgOKUgOKUgOKUgOKUgOKUgOKUgOKUgOKUgOKUgOKUgOKUgOKUgOKUgOKUgOKUgOKUgOKUgOKUgOKUgOKUgOKUgOKUgOKUgOKUgOKUgOKUgOKUgOKUgOKUgOKUgOKUgOKUgOKUgOKUgOKUgOKUgOKUgOKUgAorIGgyKCdBSSBFeGVjdXRpdmUgQW5hbHlzaXMnKSArCic8dGFibGUgd2lkdGg9IjEwMCUiIGNlbGxzcGFjaW5nPSIwIiBjZWxscGFkZGluZz0iMCIgc3R5bGU9Im1hcmdpbi1ib3R0b206MjBweCI+JwonPHRyPjx0ZCBzdHlsZT0icGFkZGluZzo0cHgiPicKKyBhaV9ibG9jaygnRXhlY3V0aXZlIFN1bW1hcnknLCAgICAgICAgZXhlY19zdW1tYXJ5KQorIGFpX2Jsb2NrKCdLUEkgSW50ZXJwcmV0YXRpb24nLCAgICAgICBrcGlfaW50ZXJwKQorIGFpX2Jsb2NrKCdDaHVybiBSaXNrIEFzc2Vzc21lbnQnLCAgICBjaHVybl9yaXNrKQorIGFpX2Jsb2NrKCdHcm93dGggT3Bwb3J0dW5pdGllcycsICAgICBncm93dGhfb3BwcykKKyBhaV9ibG9jaygnU3RyYXRlZ2ljIFJlY29tbWVuZGF0aW9ucycsc3RyYXRfcmVjcykgKwonPC90ZD48L3RyPjwvdGFibGU+JwoKIyDilIDilIAgU0VDVElPTiA3OiBBY3Rpb25hYmxlIFJlY29tbWVuZGF0aW9ucyDilIDilIDilIDilIDilIDilIDilIDilIDilIDilIDilIDilIDilIDilIDilIDilIDilIDilIDilIDilIDilIDilIDilIDilIDilIDilIDilIDilIDilIDilIDilIDilIDilIDilIDilIDilIAKKyBoMignQWN0aW9uYWJsZSBSZWNvbW1lbmRhdGlvbnMnKSArCic8dGFibGUgd2lkdGg9IjEwMCUiIGNlbGxzcGFjaW5nPSIwIiBjZWxscGFkZGluZz0iMCIgc3R5bGU9Im1hcmdpbi1ib3R0b206MjRweCI+JwonPHRyPjx0ZCBzdHlsZT0iYmFja2dyb3VuZDojZmZmOGUxO2JvcmRlcjoxcHggc29saWQgI2ZmY2MwMjtib3JkZXItbGVmdDo1cHggc29saWQgI2Y5YTgyNTsnCidib3JkZXItcmFkaXVzOjhweDtwYWRkaW5nOjE4cHggMjBweCI+JwonPGRpdiBzdHlsZT0iZm9udC1zaXplOjEzcHg7Zm9udC13ZWlnaHQ6NzAwO2NvbG9yOiNlNjUxMDA7bWFyZ2luLWJvdHRvbToxMHB4Ij4nCidJbW1lZGlhdGUgQWN0aW9uIEl0ZW1zPC9kaXY+JwonPGRpdiBzdHlsZT0iZm9udC1zaXplOjEycHg7Y29sb3I6IzMzMztsaW5lLWhlaWdodDoxLjg7d2hpdGUtc3BhY2U6cHJlLXdyYXAiPicgKyBhY3Rpb25fcmVjcyArICc8L2Rpdj4nCic8L3RkPjwvdHI+PC90YWJsZT4nCgojIOKUgOKUgCBGT09URVIg4pSA4pSA4pSA4pSA4pSA4pSA4pSA4pSA4pSA4pSA4pSA4pSA4pSA4pSA4pSA4pSA4pSA4pSA4pSA4pSA4pSA4pSA4pSA4pSA4pSA4pSA4pSA4pSA4pSA4pSA4pSA4pSA4pSA4pSA4pSA4pSA4pSA4pSA4pSA4pSA4pSA4pSA4pSA4pSA4pSA4pSA4pSA4pSA4pSA4pSA4pSA4pSA4pSA4pSA4pSA4pSA4pSA4pSA4pSA4pSA4pSA4pSA4pSA4pSA4pSA4pSA4pSACic8dGFibGUgd2lkdGg9IjEwMCUiIGNlbGxzcGFjaW5nPSIwIiBjZWxscGFkZGluZz0iMCIgc3R5bGU9ImJvcmRlci10b3A6MXB4IHNvbGlkICNlZWUiPicKJzx0cj48dGQgc3R5bGU9InBhZGRpbmc6MTRweDt0ZXh0LWFsaWduOmNlbnRlcjtmb250LXNpemU6MTFweDtjb2xvcjojYWFhIj4nCidTYWFTIEludGVsbGlnZW5jZSBCb3QgJm5ic3A7fCZuYnNwOyBDb25maWRlbnRpYWwgJm5ic3A7fCZuYnNwOyBQb3dlcmVkIGJ5IEdyb3EgQUknCic8L3RkPjwvdHI+PC90YWJsZT4nCic8L2JvZHk+PC9odG1sPicKKQoKaHRtbF9wYXRoID0gd3AgKyAnLycgKyBjaSArICdfcmVwb3J0Lmh0bWwnCnBkZl9wYXRoICA9IHdwICsgJy8nICsgY2kgKyAnX3NhYXNfcmVwb3J0LnBkZicKCndpdGggb3BlbihodG1sX3BhdGgsICd3JywgZW5jb2Rpbmc9J3V0Zi04JykgYXMgZjoKICAgIGYud3JpdGUoaHRtbCkKCnJldCA9IHN1YnByb2Nlc3MucnVuKAogICAgWyd3a2h0bWx0b3BkZicsICctLXF1aWV0JywgJy0tZW5hYmxlLWxvY2FsLWZpbGUtYWNjZXNzJywKICAgICAnLS1wYWdlLXNpemUnLCAnQTQnLAogICAgICctLW1hcmdpbi10b3AnLCAnMTBtbScsICctLW1hcmdpbi1ib3R0b20nLCAnMTBtbScsCiAgICAgJy0tbWFyZ2luLWxlZnQnLCAnMTBtbScsICctLW1hcmdpbi1yaWdodCcsICcxMG1tJywKICAgICBodG1sX3BhdGgsIHBkZl9wYXRoXSwKICAgIGNhcHR1cmVfb3V0cHV0PVRydWUpCgpwcmludCgnUERGX09LJyBpZiByZXQucmV0dXJuY29kZSA9PSAwIGVsc2UgJ1BERl9FUlJPUjogJyArIHJldC5zdGRlcnIuZGVjb2RlKCkpCg=='))\\\"\" }}"
+      },
+      "id": "63b0f292-af9d-4b8f-855d-72ea9acb49ce",
+      "name": "Write Report Script Part 3",
+      "type": "n8n-nodes-base.executeCommand",
+      "typeVersion": 1,
+      "position": [
+        5960,
+        400
+      ]
+    }
+  ],
+  "connections": {
+    "Telegram Trigger": {
+      "main": [
+        [
+          {
+            "node": "Set Bot Config",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Set Bot Config": {
+      "main": [
+        [
+          {
+            "node": "Has Document",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Has Document": {
+      "main": [
+        [
+          {
+            "node": "Is Valid ZIP",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Send Onboarding",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Is Valid ZIP": {
+      "main": [
+        [
+          {
+            "node": "Get File Path",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Send Type Error",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Get File Path": {
+      "main": [
+        [
+          {
+            "node": "Download ZIP",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Download ZIP": {
+      "main": [
+        [
+          {
+            "node": "Save ZIP to Disk",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Save ZIP to Disk": {
+      "main": [
+        [
+          {
+            "node": "Notify Processing",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Notify Processing": {
+      "main": [
+        [
+          {
+            "node": "Read CSVs from ZIP",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Read CSVs from ZIP": {
+      "main": [
+        [
+          {
+            "node": "Compute KPIs",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Compute KPIs": {
+      "main": [
+        [
+          {
+            "node": "KPI Valid",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "KPI Valid": {
+      "main": [
+        [
+          {
+            "node": "Compute Dataset Intelligence",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Send Data Error",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Compute Dataset Intelligence": {
+      "main": [
+        [
+          {
+            "node": "Save KPIs and Write Scripts",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Save KPIs and Write Scripts": {
+      "main": [
+        [
+          {
+            "node": "Generate Charts",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Generate Charts": {
+      "main": [
+        [
+          {
+            "node": "Charts Valid",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Charts Valid": {
+      "main": [
+        [
+          {
+            "node": "Build Groq Payload 1",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Send Chart Error",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Prepare Report Data": {
+      "main": [
+        [
+          {
+            "node": "Write Report Script Part 1",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Read PDF Binary": {
+      "main": [
+        [
+          {
+            "node": "Send PDF to User",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Send PDF to User": {
+      "main": [
+        [
+          {
+            "node": "Cleanup Temp Files",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Build Groq Payload 1": {
+      "main": [
+        [
+          {
+            "node": "Call Groq AI 1",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Call Groq AI 1": {
+      "main": [
+        [
+          {
+            "node": "Parse Groq Response 1",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Parse Groq Response 1": {
+      "main": [
+        [
+          {
+            "node": "Build Groq Payload 2",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Build Groq Payload 2": {
+      "main": [
+        [
+          {
+            "node": "Call Groq AI 2",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Call Groq AI 2": {
+      "main": [
+        [
+          {
+            "node": "Prepare Report Data",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Write Report Script Part 1": {
+      "main": [
+        [
+          {
+            "node": "Write Report Script Part 2",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Write Report Script Part 2": {
+      "main": [
+        [
+          {
+            "node": "Write Report Script Part 3",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Run Report Generator": {
+      "main": [
+        [
+          {
+            "node": "Read PDF Binary",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Write Report Script Part 3": {
+      "main": [
+        [
+          {
+            "node": "Run Report Generator",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": false,
+  "settings": {
+    "executionOrder": "v1",
+    "saveManualExecutions": true
+  },
+  "meta": {
+    "templateCredsSetupCompleted": false
+  }
+}
