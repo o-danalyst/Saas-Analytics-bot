@@ -1,145 +1,94 @@
 # SaaS Intelligence Bot
+### Upload your data. Get a full analyst report. In 90 seconds.
 
 ---
 
-## What the Project Does
+## The Problem It Solves
 
-The **SaaS Intelligence Bot** is a fully automated, multi-user Telegram chatbot that accepts a ZIP file of raw SaaS subscription data, cleans and analyses it, generates AI-powered strategic insights, and delivers a professional PDF intelligence report — all without any manual intervention.
+Most SaaS founders are sitting on months of subscription data they never fully analyse. Hiring an analyst is expensive. Doing it manually is slow. And by the time insights are ready, the window to act has already closed.
 
-**User experience in 3 steps:**
-1. User sends a `.zip` file containing 3 months of SaaS CSV data to the Telegram bot
-2. Bot automatically processes everything in the background (30–90 seconds)
-3. Bot sends back a complete 4-page PDF intelligence report
+The SaaS Intelligence Bot eliminates that gap entirely.
 
 ---
 
-## Tools & Technologies Used
+## How It Works
+
+**3 steps. No technical skill required.**
+
+1. Send a ZIP file containing 3 months of subscription CSVs to the Telegram bot
+2. The bot automatically cleans, analyses and generates AI-powered insights in the background
+3. You receive a complete 4-page PDF intelligence report in under 90 seconds
+
+No analyst. No spreadsheet. No waiting.
+
+---
+
+## What You Get In The Report
+
+**Dataset Intelligence Summary**
+Files processed, rows analysed, unique customers, duplicates automatically removed before analysis begins.
+
+**Business Health Score (1–100)**
+A programmatic score built from 4 weighted components — churn control, growth rate, ARPU stability and customer acquisition. Colour coded: 🟢 Healthy | 🟠 Moderate | 🔴 At Risk.
+
+**AI Score Narrative**
+A plain-language explanation of exactly why your business scored the way it did and what is driving the result.
+
+**Executive KPI Dashboard**
+MRR, active customers, churn rate, growth rate, ARPU and new customers — all calculated automatically from your raw data.
+
+**Monthly Trend Breakdown**
+A side by side table showing how every key metric moved across all 3 months.
+
+**Performance Charts**
+- MRR trend line chart
+- Active customer growth bar chart
+- Monthly churn rate chart with 5% risk threshold line
+
+**AI Executive Analysis**
+- Executive summary of business performance
+- KPI interpretation in plain language
+- Churn risk assessment with risk level and contributing factors
+- Growth opportunities specific to your data
+- Strategic and actionable recommendations
+
+---
+
+## What Makes It Different
+
+**It handles real-world dirty data.**
+Most analytics tools break on inconsistent data. This bot handles 4 date formats, mixed MRR formatting, status synonyms, plan casing inconsistencies and duplicate rows — automatically, before a single calculation runs.
+
+**It thinks like an analyst, not a spreadsheet.**
+The health score is not a vanity metric. It is built from a weighted formula that mirrors how an experienced operator would evaluate subscription business health — prioritising churn control and growth rate above everything else.
+
+**It scales to 100 concurrent users.**
+Every report is isolated by chat ID — multiple founders can run simultaneously with zero interference.
+
+---
+
+## Sample Output
+
+See exactly what a founder receives 👇
+
+📄 [`552793721_saas_report.pdf`](./552793721_saas_report.pdf) — Full sample intelligence report
+
+🗂️ Test it yourself with the included datasets:
+- `SaaS-Intelligence.zip` — Clean dataset
+- `SaaS-Intelligence-DIRTY.zip` — Dirty dataset to test data cleaning capabilities
+
+---
+
+## Tech Stack
 
 | Layer | Tool | Purpose |
 |---|---|---|
-| **Automation Platform** | n8n (self-hosted, v1.122+) | Workflow orchestration — all 32 nodes |
-| **Messaging Interface** | Telegram Bot API | User input/output channel |
-| **AI Provider** | Groq API (`llama-3.1-8b-instant`) | Strategic analysis + health score narrative |
-| **Data Processing** | JavaScript (n8n Code nodes) | KPI engine, data cleaning, deduplication |
-| **Chart Generation** | Python + Matplotlib | MRR trend, customer growth, churn rate charts |
-| **PDF Generation** | Python + wkhtmltopdf | HTML → professional PDF report |
-| **File Handling** | Python (zipfile, base64, subprocess) | ZIP extraction, script delivery |
-| **Runtime** | Windows + Node.js v24 | n8n host environment |
-
----
-
-## Automation Flow / Architecture
-
-```
-USER (Telegram)
-      │
-      │  sends ZIP file
-      ▼
-┌─────────────────────────────────────────────────────────────┐
-│                    n8n WORKFLOW (32 nodes)                   │
-│                                                             │
-│  STAGE 1 — INPUT VALIDATION                                 │
-│  Telegram Trigger → Set Bot Config → Has Document?          │
-│  → Is Valid ZIP? → Get File Path → Download ZIP             │
-│  → Save to Disk → Notify User                               │
-│                                                             │
-│  STAGE 2 — DATA CLEANING & KPI ENGINE                       │
-│  Read CSVs from ZIP (Python)                                │
-│  → Compute KPIs (JavaScript)                                │
-│    • Normalise dates (4 format variants)                    │
-│    • Strip MRR formatting ($, commas, spaces)               │
-│    • Map status synonyms (new/trial → active, etc.)         │
-│    • Deduplicate rows (source_month|date|customer_id key)   │
-│    • Calculate MRR, churn rate, ARPU, growth rate           │
-│                                                             │
-│  STAGE 3 — DATASET INTELLIGENCE                             │
-│  Compute Dataset Intelligence (JavaScript)                  │
-│    • Files processed, rows analysed, unique customers       │
-│    • Date range, duplicates removed                         │
-│    • Programmatic Health Score (4-component formula)        │
-│                                                             │
-│  STAGE 4 — CHART GENERATION                                 │
-│  Save KPIs → Generate Charts (Python/Matplotlib)            │
-│    • MRR Trend line chart                                   │
-│    • Active Customer Growth bar chart                       │
-│    • Monthly Churn Rate bar chart (with 5% risk line)       │
-│                                                             │
-│  STAGE 5 — AI ANALYSIS (2 Groq API calls)                  │
-│  Build Groq Payload 1 → Call Groq AI 1                      │
-│    • Health score narrative (focused, 300 tokens)           │
-│  Parse Response 1 → Build Groq Payload 2 → Call Groq AI 2  │
-│    • Executive summary, KPI interpretation, churn risk      │
-│    • Growth opportunities, strategic + actionable recs      │
-│                                                             │
-│  STAGE 6 — PDF REPORT GENERATION                           │
-│  Prepare Report Data → Write Script (3 parts) → Run        │
-│    • Python generates styled HTML (table-based layout)      │
-│    • wkhtmltopdf converts to A4 PDF                         │
-│                                                             │
-│  STAGE 7 — DELIVERY & CLEANUP                              │
-│  Read PDF Binary → Send PDF to User (Telegram)              │
-│  → Cleanup all temp files                                   │
-└─────────────────────────────────────────────────────────────┘
-      │
-      │  sends PDF report
-      ▼
-USER (Telegram)
-```
-
----
-
-## Key Features
-
-### 1. Intelligent Data Cleaning
-- Handles 4 date formats: `YYYY-MM-DD`, `MM/DD/YYYY`, `DD-MM-YYYY`, `YYYY/MM/DD`
-- Strips MRR formatting: `$52.00`, `$1,234.00`, `75 ` (trailing spaces)
-- Normalises status synonyms: `new/trial/Active/ACTIVE → active`, `cancelled/inactive/expired → churned`
-- Normalises plan casing: `basic/BASIC/Basic Plan → Basic`
-- Deduplicates rows using composite key (`source_month|date|customer_id`)
-
-### 2. Programmatic Business Health Score (1–100)
-Formula with 4 weighted components:
-- **Churn Control** — 35 pts (0% churn = 35, 20%+ churn = 0, linear)
-- **Growth Rate** — 35 pts (≥20% growth = 35, negative scales down)
-- **ARPU Stability** — 15 pts (improving = 15, declining scales down)
-- **Customer Acquisition** — 15 pts (relative new customer rate)
-
-Score is colour-coded: 🟢 Healthy (75–100) | 🟠 Moderate (50–74) | 🔴 At Risk (0–49)
-
-### 3. Dual AI Analysis Pipeline
-Two separate Groq API calls for separation of concerns:
-- **Call 1** — Focused health score narrative (300 tokens, precise)
-- **Call 2** — Full strategic analysis returning structured JSON with 6 keys (2000 tokens)
-
-### 4. Professional PDF Report (4 pages)
-Sections in order:
-1. Dataset Intelligence Summary
-2. Business Health Score (badge + breakdown bars + AI narrative)
-3. Executive KPIs Dashboard (6 metric cards)
-4. Monthly Trend Breakdown (table)
-5. Performance Charts (3 charts)
-6. AI Executive Analysis (5 subsections)
-7. Actionable Recommendations (highlighted box)
-
-### 5. Multi-User Support
-All temporary files are prefixed with `chat_id` — 100 concurrent users can run simultaneously with zero file collisions.
-
-### 6. Robust Error Handling
-- Invalid file type → user-friendly error message
-- Missing CSV files in ZIP → specific error message
-- Chart generation failure → error message
-- All AI responses safely parsed with fallback values
-
----
-
-## Project Files
-
-| File | Description |
-|---|---|
-| `saas_bot_final.json` | Complete n8n workflow — import this into n8n |
-| `SaaS-Intelligence.zip` | Clean sample dataset for testing |
-| `SaaS-Intelligence-DIRTY.zip` | Dirty dataset to test data cleaning capabilities |
-| `552793721_saas_report.pdf` | Sample output PDF report |
+| Automation Platform | n8n (self-hosted) | 32-node workflow orchestration |
+| Messaging Interface | Telegram Bot API | User input and report delivery |
+| AI Provider | Groq API (llama-3.1-8b-instant) | Strategic analysis and health score narrative |
+| Data Processing | JavaScript | KPI engine and data cleaning |
+| Chart Generation | Python + Matplotlib | MRR, customer growth and churn charts |
+| PDF Generation | Python + wkhtmltopdf | Professional A4 report output |
 
 ---
 
@@ -147,33 +96,34 @@ All temporary files are prefixed with `chat_id` — 100 concurrent users can run
 
 ### Prerequisites
 - n8n self-hosted (v1.x)
-- Python 3.8+ with `matplotlib` installed (`pip install matplotlib`)
-- wkhtmltopdf installed and on PATH → https://wkhtmltopdf.org
+- Python 3.8+ with matplotlib (`pip install matplotlib`)
+- wkhtmltopdf installed and on PATH
 - Telegram Bot Token (from @BotFather)
 - Groq API Key (free tier) → https://console.groq.com
-- Folder `C:\n8n-workspace\` created on the host machine
+- Folder `C:\n8n-workspace\` created on host machine
 
 ### Steps
 1. Import `saas_bot_final.json` into n8n
 2. Open `Set Bot Config` node → replace `YOUR_TELEGRAM_BOT_TOKEN_HERE` and `gsk_YOUR_GROQ_KEY_HERE`
 3. Select your saved Telegram credential in every Telegram node
 4. Activate the workflow
-5. Send `SaaS-Intelligence.zip` (or `SaaS-Intelligence-DIRTY.zip`) to your bot on Telegram
+5. Send `SaaS-Intelligence.zip` to your bot on Telegram
 
 ### Expected CSV Format
-ZIP must contain `month1.csv`, `month2.csv`, `month3.csv` at the root level.
-Each CSV requires columns: `date`, `customer_id`, `mrr`, `plan`, `status`
+ZIP must contain `month1.csv`, `month2.csv`, `month3.csv` at root level.
+Each CSV requires: `date`, `customer_id`, `mrr`, `plan`, `status`
 
 ---
 
-## Sample Dataset
+## 👤 Author
+**Clinton Onaga**  
+*Macro Analyst | AI Automation Engineer*
 
-The project includes two test datasets:
-- **Clean dataset** (`SaaS-Intelligence.zip`) — 60 rows per month, standard format
-- **Dirty dataset** (`SaaS-Intelligence-DIRTY.zip`) — 73 rows per month with injected issues:
-  - Mixed date formats, MRR formatting variants, status synonyms, plan casing
-  - Exact duplicates, near-duplicates, missing fields, bad/negative values
+I build AI-powered automation systems that turn raw business data into decision-ready intelligence — delivered automatically, without manual intervention.
+
+This bot is one example of that. The analytical framework behind the health score and AI insights reflects the same macro-to-micro thinking I apply across all my work.
+
+[GitHub Profile](https://github.com/o-danalyst) | [LinkedIn](https://www.linkedin.com/in/clinton-onaga-ai-automation-analyst)
 
 ---
-
-*Built with n8n + Groq AI + Python | SaaS Analytics Automation*
+*SaaS Intelligence Bot | Built with n8n + Groq AI + Python*
